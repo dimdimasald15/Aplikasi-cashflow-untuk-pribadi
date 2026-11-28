@@ -1,0 +1,16 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Firebase credentials
+*firebase-adminsdk*.json
+service-account*.json
+
+# Go binaries & build artifacts
+backend/bin/
+*.exe
+
+# OS / Editor
+.DS_Store
+Thumbs.db
