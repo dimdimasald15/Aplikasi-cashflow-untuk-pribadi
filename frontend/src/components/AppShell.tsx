@@ -37,6 +37,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 Dashboard
               </Link>
+              <Link
+                href="/transactions"
+                className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                  pathname === "/transactions"
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                Transaksi
+              </Link>
             </nav>
           </div>
 

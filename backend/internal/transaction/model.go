@@ -1,0 +1,153 @@
+package transaction
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotFound  = errors.New("transaction not found")
+	ErrForbidden = errors.New("forbidden access to transaction")
+)
+
+// Transaction represents a cashflow transaction record stored in Firestore.
+type Transaction struct {
+	ID                 string    `json:"id" firestore:"id"`
+	UserID             string    `json:"user_id" firestore:"user_id"`
+	Amount             float64   `json:"amount" firestore:"amount"`
+	Category           string    `json:"category" firestore:"category"`
+	Date               string    `json:"date" firestore:"date"`
+	Notes              string    `json:"notes,omitempty" firestore:"notes,omitempty"`
+	SourceImageURL     string    `json:"source_image_url,omitempty" firestore:"source_image_url,omitempty"`
+	OCRConfidenceScore *float64  `json:"ocr_confidence_score,omitempty" firestore:"ocr_confidence_score,omitempty"`
+	CreatedAt          time.Time `json:"created_at" firestore:"created_at"`
+}
+
+// CreateInput holds validated payload fields for creating or updating a transaction.
+type CreateInput struct {
+	Amount             float64  `json:"amount"`
+	Category           string   `json:"category"`
+	Date               string   `json:"date"`
+	Notes              string   `json:"notes"`
+	SourceImageURL     string   `json:"source_image_url"`
+	OCRConfidenceScore *float64 `json:"ocr_confidence_score"`
+}
+
+// ListFilter defines optional query parameters when listing user transactions.
+type ListFilter struct {
+	Month    string
+	Category string
+}
+
+// ValidationError marks client-side input mistakes so handlers return HTTP 400.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return e.Message
+}
+
+// ValidateAndNormalize checks all boundary constraints and normalizes date/category/strings.
+// If allowedCategories is non-empty, category must match one of them (case-insensitive)
+// and is normalized to the canonical category name.
+func ValidateAndNormalize(in CreateInput, allowedCategories []string) (CreateInput, error) {
+	if math.IsNaN(in.Amount) || math.IsInf(in.Amount, 0) || in.Amount <= 0 {
+		return CreateInput{}, &ValidationError{Message: "amount must be greater than 0"}
+	}
+
+	cat := strings.TrimSpace(in.Category)
+	if cat == "" {
+		return CreateInput{}, &ValidationError{Message: "category is required"}
+	}
+	if len(cat) > 64 {
+		return CreateInput{}, &ValidationError{Message: "category must not exceed 64 characters"}
+	}
+	if len(allowedCategories) > 0 {
+		matched := ""
+		for _, allowed := range allowedCategories {
+			if strings.EqualFold(cat, allowed) {
+				matched = allowed
+				break
+			}
+		}
+		if matched == "" {
+			return CreateInput{}, &ValidationError{Message: fmt.Sprintf("invalid category %q", cat)}
+		}
+		cat = matched
+	}
+
+	normalizedDate, err := normalizeDate(in.Date)
+	if err != nil {
+		return CreateInput{}, &ValidationError{Message: err.Error()}
+	}
+
+	notes := strings.TrimSpace(in.Notes)
+	if len(notes) > 500 {
+		return CreateInput{}, &ValidationError{Message: "notes must not exceed 500 characters"}
+	}
+
+	imgURL := strings.TrimSpace(in.SourceImageURL)
+	if imgURL != "" {
+		if len(imgURL) > 1024 {
+			return CreateInput{}, &ValidationError{Message: "source_image_url must not exceed 1024 characters"}
+		}
+		if !isAllowedImageURL(imgURL) {
+			return CreateInput{}, &ValidationError{Message: "source_image_url must use http://, https://, or gs://"}
+		}
+	}
+
+	if in.OCRConfidenceScore != nil {
+		score := *in.OCRConfidenceScore
+		if math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 1 {
+			return CreateInput{}, &ValidationError{Message: "ocr_confidence_score must be between 0 and 1"}
+		}
+	}
+
+	return CreateInput{
+		Amount:             in.Amount,
+		Category:           cat,
+		Date:               normalizedDate,
+		Notes:              notes,
+		SourceImageURL:     imgURL,
+		OCRConfidenceScore: in.OCRConfidenceScore,
+	}, nil
+}
+
+// ValidateMonthFilter checks that an optional YYYY-MM month query param is valid.
+func ValidateMonthFilter(month string) (string, error) {
+	m := strings.TrimSpace(month)
+	if m == "" {
+		return "", nil
+	}
+	if _, err := time.Parse("2006-01", m); err != nil {
+		return "", &ValidationError{Message: "month must use YYYY-MM format"}
+	}
+	return m, nil
+}
+
+func normalizeDate(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", errors.New("date is required")
+	}
+	if t, err := time.Parse("2006-01-02", trimmed); err == nil {
+		return t.Format("2006-01-02"), nil
+	}
+	if t, err := time.Parse(time.RFC3339, trimmed); err == nil {
+		return t.UTC().Format("2006-01-02"), nil
+	}
+	return "", errors.New("date must use YYYY-MM-DD or RFC3339 format")
+}
+
+func isAllowedImageURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "gs") && u.Host != ""
+}

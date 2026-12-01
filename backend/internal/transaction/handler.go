@@ -1,0 +1,237 @@
+package transaction
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+
+	"cashflow-backend/internal/category"
+	"cashflow-backend/internal/httpx"
+	"cashflow-backend/internal/middleware"
+)
+
+const maxRequestBodyBytes = 1 << 20 // 1 MB
+
+type listResponse struct {
+	Transactions []Transaction `json:"transactions"`
+}
+
+type deleteResponse struct {
+	Deleted bool   `json:"deleted"`
+	ID      string `json:"id"`
+}
+
+// Handler exposes HTTP endpoints for transaction CRUD.
+type Handler struct {
+	store         Store
+	categoryStore category.Store
+}
+
+// NewHandler creates a transaction HTTP handler.
+func NewHandler(store Store, categoryStore category.Store) *Handler {
+	return &Handler{
+		store:         store,
+		categoryStore: categoryStore,
+	}
+}
+
+// List returns authenticated user's transactions filtered by optional month & category.
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
+		return
+	}
+
+	authUser, ok := middleware.UserFromContext(r.Context())
+	if !ok || authUser.UID == "" {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	month, err := ValidateMonthFilter(r.URL.Query().Get("month"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	filter := ListFilter{
+		Month:    month,
+		Category: strings.TrimSpace(r.URL.Query().Get("category")),
+	}
+
+	items, err := h.store.List(r.Context(), authUser.UID, filter)
+	if err != nil {
+		log.Printf("list transactions error (%s): %v", authUser.UID, err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to load transactions")
+		return
+	}
+
+	if items == nil {
+		items = []Transaction{}
+	}
+	httpx.WriteJSON(w, http.StatusOK, listResponse{Transactions: items})
+}
+
+// Create validates input and persists a new transaction for the authenticated user.
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
+		return
+	}
+
+	authUser, ok := middleware.UserFromContext(r.Context())
+	if !ok || authUser.UID == "" {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	input, err := h.decodeAndValidate(r.Context(), w, r)
+	if err != nil {
+		var valErr *ValidationError
+		if errors.As(err, &valErr) {
+			httpx.WriteError(w, http.StatusBadRequest, valErr.Message)
+			return
+		}
+		log.Printf("create transaction validation error: %v", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to validate transaction")
+		return
+	}
+
+	created, err := h.store.Create(r.Context(), authUser.UID, input)
+	if err != nil {
+		log.Printf("create transaction error (%s): %v", authUser.UID, err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to create transaction")
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusCreated, created)
+}
+
+// Update validates input and updates an existing transaction owned by the user.
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
+		return
+	}
+
+	authUser, ok := middleware.UserFromContext(r.Context())
+	if !ok || authUser.UID == "" {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "transaction id is required")
+		return
+	}
+
+	input, err := h.decodeAndValidate(r.Context(), w, r)
+	if err != nil {
+		var valErr *ValidationError
+		if errors.As(err, &valErr) {
+			httpx.WriteError(w, http.StatusBadRequest, valErr.Message)
+			return
+		}
+		log.Printf("update transaction validation error: %v", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to validate transaction")
+		return
+	}
+
+	updated, err := h.store.Update(r.Context(), authUser.UID, id, input)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "transaction not found")
+			return
+		}
+		if errors.Is(err, ErrForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		log.Printf("update transaction error (%s, %s): %v", authUser.UID, id, err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to update transaction")
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, updated)
+}
+
+// Delete removes an existing transaction owned by the user.
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
+		return
+	}
+
+	authUser, ok := middleware.UserFromContext(r.Context())
+	if !ok || authUser.UID == "" {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "transaction id is required")
+		return
+	}
+
+	if err := h.store.Delete(r.Context(), authUser.UID, id); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "transaction not found")
+			return
+		}
+		if errors.Is(err, ErrForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		log.Printf("delete transaction error (%s, %s): %v", authUser.UID, id, err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to delete transaction")
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, deleteResponse{Deleted: true, ID: id})
+}
+
+func (h *Handler) decodeAndValidate(ctx context.Context, w http.ResponseWriter, r *http.Request) (CreateInput, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+
+	var raw CreateInput
+	if err := dec.Decode(&raw); err != nil {
+		return CreateInput{}, &ValidationError{Message: "invalid JSON payload"}
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return CreateInput{}, &ValidationError{Message: "payload must contain a single JSON object"}
+	}
+
+	allowed, err := h.allowedCategoryNames(ctx)
+	if err != nil {
+		return CreateInput{}, err
+	}
+
+	return ValidateAndNormalize(raw, allowed)
+}
+
+func (h *Handler) allowedCategoryNames(ctx context.Context) ([]string, error) {
+	cats := category.DefaultCategories
+	if h.categoryStore != nil {
+		loaded, err := h.categoryStore.ListOrSeed(ctx)
+		if err != nil {
+			return nil, err
+		}
+		cats = loaded
+	}
+
+	names := make([]string, 0, len(cats))
+	for _, c := range cats {
+		if c.Name != "" {
+			names = append(names, c.Name)
+		}
+	}
+	return names, nil
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -57,17 +58,25 @@ export default function DashboardPage() {
     <ProtectedRoute>
       <AppShell>
         <div className="space-y-6">
-          <div>
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-              Fase 2 — Autentikasi & Kategori Dasar
-            </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-              Selamat Datang{user?.email ? `, ${user.email}` : ""}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Sesi Anda terautentikasi. Halaman manajemen transaksi & grafik
-              cashflow akan ditambahkan pada Fase 3 dan Fase 4.
-            </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+                Fase 3 — Manajemen Transaksi Aktif
+              </span>
+              <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
+                Selamat Datang{user?.email ? `, ${user.email}` : ""}
+              </h1>
+              <p className="mt-1 text-sm text-slate-600">
+                Catat transaksi manual di halaman Transaksi; grafik visualisasi
+                cashflow akan ditambahkan pada Fase 4.
+              </p>
+            </div>
+            <Link
+              href="/transactions"
+              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+            >
+              Kelola Transaksi
+            </Link>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
