@@ -7,8 +7,11 @@ import (
 	"os"
 	"time"
 
+	"cashflow-backend/internal/category"
 	"cashflow-backend/internal/firebase"
 	"cashflow-backend/internal/httpx"
+	"cashflow-backend/internal/middleware"
+	"cashflow-backend/internal/user"
 )
 
 type healthStatus struct {
@@ -37,6 +40,20 @@ func main() {
 		}
 	}()
 
+	var (
+		tokenVerifier middleware.TokenVerifier
+		userStore     user.Store
+		categoryStore category.Store
+	)
+	if fbClient != nil {
+		tokenVerifier = fbClient
+		userStore = user.NewFirestoreStore(fbClient.Firestore)
+		categoryStore = category.NewFirestoreStore(fbClient.Firestore)
+	}
+
+	userHandler := user.NewHandler(userStore)
+	categoryHandler := category.NewHandler(categoryStore)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
 		fsStatus := "not_configured"
@@ -61,6 +78,9 @@ func main() {
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		})
 	})
+
+	mux.Handle("POST /api/v1/users/sync", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.Sync)))
+	mux.Handle("GET /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.List)))
 
 	addr := ":" + port
 	log.Printf("starting cashflow backend on %s", addr)

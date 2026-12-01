@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { API_BASE_URL } from "@/lib/api";
 import { isFirebaseConfigured } from "@/lib/firebase";
 
 interface HealthResponse {
@@ -10,10 +13,8 @@ interface HealthResponse {
   timestamp: string;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
-
 export default function Home() {
+  const { user, loading: authLoading } = useAuth();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -55,15 +56,41 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16">
       <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-          Fase 1 — Fondasi Sistem
+          Fase 2 — Autentikasi & Kategori
         </span>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
           Aplikasi Cashflow Pribadi
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Verifikasi koneksi Frontend Next.js, Tailwind CSS, Backend Go, dan
-          konfigurasi Firebase.
+          Catat dan pantau arus kas pribadi dengan autentikasi Firebase dan
+          backend Go.
         </p>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          {!authLoading && user ? (
+            <Link
+              href="/dashboard"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              Buka Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/register"
+                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Daftar Akun
+              </Link>
+            </>
+          )}
+        </div>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200 p-4">
