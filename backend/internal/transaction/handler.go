@@ -39,7 +39,7 @@ func NewHandler(store Store, categoryStore category.Store) *Handler {
 	}
 }
 
-// List returns authenticated user's transactions filtered by optional month & category.
+// List returns authenticated user's transactions filtered by optional month, type, and category.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
@@ -58,8 +58,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var filterType category.TransactionType
+	if rawType := strings.TrimSpace(r.URL.Query().Get("type")); rawType != "" {
+		parsed, valid := category.ParseTransactionType(rawType)
+		if !valid {
+			httpx.WriteError(w, http.StatusBadRequest, "type must be one of INCOME, EXPENSE, INVESTMENT, DEBT_IN, DEBT_OUT")
+			return
+		}
+		filterType = parsed
+	}
+
 	filter := ListFilter{
 		Month:    month,
+		Type:     filterType,
 		Category: strings.TrimSpace(r.URL.Query().Get("category")),
 	}
 
@@ -89,7 +100,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input, err := h.decodeAndValidate(r.Context(), w, r)
+	input, err := h.decodeAndValidate(r.Context(), authUser.UID, w, r)
 	if err != nil {
 		var valErr *ValidationError
 		if errors.As(err, &valErr) {
@@ -130,7 +141,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	input, err := h.decodeAndValidate(r.Context(), w, r)
+	input, err := h.decodeAndValidate(r.Context(), authUser.UID, w, r)
 	if err != nil {
 		var valErr *ValidationError
 		if errors.As(err, &valErr) {
@@ -196,7 +207,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, deleteResponse{Deleted: true, ID: id})
 }
 
-func (h *Handler) decodeAndValidate(ctx context.Context, w http.ResponseWriter, r *http.Request) (CreateInput, error) {
+func (h *Handler) decodeAndValidate(ctx context.Context, userID string, w http.ResponseWriter, r *http.Request) (CreateInput, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
@@ -209,7 +220,7 @@ func (h *Handler) decodeAndValidate(ctx context.Context, w http.ResponseWriter, 
 		return CreateInput{}, &ValidationError{Message: "payload must contain a single JSON object"}
 	}
 
-	allowed, err := h.allowedCategoryNames(ctx)
+	allowed, err := h.allowedCategoriesByType(ctx, userID)
 	if err != nil {
 		return CreateInput{}, err
 	}
@@ -217,21 +228,21 @@ func (h *Handler) decodeAndValidate(ctx context.Context, w http.ResponseWriter, 
 	return ValidateAndNormalize(raw, allowed)
 }
 
-func (h *Handler) allowedCategoryNames(ctx context.Context) ([]string, error) {
+func (h *Handler) allowedCategoriesByType(ctx context.Context, userID string) (map[category.TransactionType][]string, error) {
 	cats := category.DefaultCategories
 	if h.categoryStore != nil {
-		loaded, err := h.categoryStore.ListOrSeed(ctx)
+		loaded, err := h.categoryStore.ListForUser(ctx, userID, "")
 		if err != nil {
 			return nil, err
 		}
 		cats = loaded
 	}
 
-	names := make([]string, 0, len(cats))
+	byType := make(map[category.TransactionType][]string)
 	for _, c := range cats {
-		if c.Name != "" {
-			names = append(names, c.Name)
+		if c.Name != "" && c.Type != "" {
+			byType[c.Type] = append(byType[c.Type], c.Name)
 		}
 	}
-	return names, nil
+	return byType, nil
 }

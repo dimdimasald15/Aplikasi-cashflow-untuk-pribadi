@@ -8,11 +8,14 @@ import (
 	"time"
 
 	"cashflow-backend/internal/category"
+	"cashflow-backend/internal/decision"
 	"cashflow-backend/internal/firebase"
 	"cashflow-backend/internal/httpx"
 	"cashflow-backend/internal/middleware"
 	"cashflow-backend/internal/transaction"
 	"cashflow-backend/internal/user"
+
+	"github.com/joho/godotenv"
 )
 
 type healthStatus struct {
@@ -23,6 +26,7 @@ type healthStatus struct {
 }
 
 func main() {
+	_ = godotenv.Load()
 	port := getEnv("PORT", "8080")
 	allowedOrigin := getEnv("CORS_ALLOWED_ORIGIN", "http://localhost:3000")
 	projectID := os.Getenv("FIREBASE_PROJECT_ID")
@@ -57,6 +61,7 @@ func main() {
 	userHandler := user.NewHandler(userStore)
 	categoryHandler := category.NewHandler(categoryStore)
 	txHandler := transaction.NewHandler(txStore, categoryStore)
+	decisionHandler := decision.NewHandler(txStore)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
@@ -85,10 +90,14 @@ func main() {
 
 	mux.Handle("POST /api/v1/users/sync", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.Sync)))
 	mux.Handle("GET /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.List)))
+	mux.Handle("POST /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Create)))
+	mux.Handle("PUT /api/v1/categories/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Update)))
+	mux.Handle("DELETE /api/v1/categories/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Delete)))
 	mux.Handle("GET /api/v1/transactions", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.List)))
 	mux.Handle("POST /api/v1/transactions", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Create)))
 	mux.Handle("PUT /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Update)))
 	mux.Handle("DELETE /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Delete)))
+	mux.Handle("POST /api/v1/decision/evaluate", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(decisionHandler.Evaluate)))
 
 	addr := ":" + port
 	log.Printf("starting cashflow backend on %s", addr)

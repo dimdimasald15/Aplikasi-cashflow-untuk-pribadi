@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"cashflow-backend/internal/category"
 )
 
 var (
@@ -16,30 +18,33 @@ var (
 
 // Transaction represents a cashflow transaction record stored in Firestore.
 type Transaction struct {
-	ID                 string    `json:"id" firestore:"id"`
-	UserID             string    `json:"user_id" firestore:"user_id"`
-	Amount             float64   `json:"amount" firestore:"amount"`
-	Category           string    `json:"category" firestore:"category"`
-	Date               string    `json:"date" firestore:"date"`
-	Notes              string    `json:"notes,omitempty" firestore:"notes,omitempty"`
-	SourceImageURL     string    `json:"source_image_url,omitempty" firestore:"source_image_url,omitempty"`
-	OCRConfidenceScore *float64  `json:"ocr_confidence_score,omitempty" firestore:"ocr_confidence_score,omitempty"`
-	CreatedAt          time.Time `json:"created_at" firestore:"created_at"`
+	ID                 string                   `json:"id" firestore:"id"`
+	UserID             string                   `json:"user_id" firestore:"user_id"`
+	Type               category.TransactionType `json:"type" firestore:"type"`
+	Amount             float64                  `json:"amount" firestore:"amount"`
+	Category           string                   `json:"category" firestore:"category"`
+	Date               string                   `json:"date" firestore:"date"`
+	Notes              string                   `json:"notes,omitempty" firestore:"notes,omitempty"`
+	SourceImageURL     string                   `json:"source_image_url,omitempty" firestore:"source_image_url,omitempty"`
+	OCRConfidenceScore *float64                 `json:"ocr_confidence_score,omitempty" firestore:"ocr_confidence_score,omitempty"`
+	CreatedAt          time.Time                `json:"created_at" firestore:"created_at"`
 }
 
 // CreateInput holds validated payload fields for creating or updating a transaction.
 type CreateInput struct {
-	Amount             float64  `json:"amount"`
-	Category           string   `json:"category"`
-	Date               string   `json:"date"`
-	Notes              string   `json:"notes"`
-	SourceImageURL     string   `json:"source_image_url"`
-	OCRConfidenceScore *float64 `json:"ocr_confidence_score"`
+	Type               category.TransactionType `json:"type"`
+	Amount             float64                  `json:"amount"`
+	Category           string                   `json:"category"`
+	Date               string                   `json:"date"`
+	Notes              string                   `json:"notes"`
+	SourceImageURL     string                   `json:"source_image_url"`
+	OCRConfidenceScore *float64                 `json:"ocr_confidence_score"`
 }
 
 // ListFilter defines optional query parameters when listing user transactions.
 type ListFilter struct {
 	Month    string
+	Type     category.TransactionType
 	Category string
 }
 
@@ -52,10 +57,13 @@ func (e *ValidationError) Error() string {
 	return e.Message
 }
 
-// ValidateAndNormalize checks all boundary constraints and normalizes date/category/strings.
-// If allowedCategories is non-empty, category must match one of them (case-insensitive)
-// and is normalized to the canonical category name.
-func ValidateAndNormalize(in CreateInput, allowedCategories []string) (CreateInput, error) {
+// ValidateAndNormalize checks all boundary constraints and normalizes type, category, date, and strings.
+func ValidateAndNormalize(in CreateInput, allowedByType map[category.TransactionType][]string) (CreateInput, error) {
+	txType, ok := category.ParseTransactionType(string(in.Type))
+	if !ok {
+		return CreateInput{}, &ValidationError{Message: "type must be one of INCOME, EXPENSE, INVESTMENT, DEBT_IN, DEBT_OUT"}
+	}
+
 	if math.IsNaN(in.Amount) || math.IsInf(in.Amount, 0) || in.Amount <= 0 {
 		return CreateInput{}, &ValidationError{Message: "amount must be greater than 0"}
 	}
@@ -67,18 +75,21 @@ func ValidateAndNormalize(in CreateInput, allowedCategories []string) (CreateInp
 	if len(cat) > 64 {
 		return CreateInput{}, &ValidationError{Message: "category must not exceed 64 characters"}
 	}
-	if len(allowedCategories) > 0 {
+
+	if allowedList, hasType := allowedByType[txType]; hasType && len(allowedList) > 0 {
 		matched := ""
-		for _, allowed := range allowedCategories {
+		for _, allowed := range allowedList {
 			if strings.EqualFold(cat, allowed) {
 				matched = allowed
 				break
 			}
 		}
 		if matched == "" {
-			return CreateInput{}, &ValidationError{Message: fmt.Sprintf("invalid category %q", cat)}
+			return CreateInput{}, &ValidationError{Message: fmt.Sprintf("category %q is not valid for type %s", cat, txType)}
 		}
 		cat = matched
+	} else if len(allowedByType) > 0 {
+		return CreateInput{}, &ValidationError{Message: fmt.Sprintf("no categories available for type %s", txType)}
 	}
 
 	normalizedDate, err := normalizeDate(in.Date)
@@ -109,6 +120,7 @@ func ValidateAndNormalize(in CreateInput, allowedCategories []string) (CreateInp
 	}
 
 	return CreateInput{
+		Type:               txType,
 		Amount:             in.Amount,
 		Category:           cat,
 		Date:               normalizedDate,

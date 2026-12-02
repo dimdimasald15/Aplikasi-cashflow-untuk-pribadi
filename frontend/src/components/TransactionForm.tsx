@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useMemo, useState, type FormEvent } from "react";
 import { todayDateInput } from "@/lib/format";
-import type {
-  Category,
-  Transaction,
-  TransactionPayload,
+import {
+  TRANSACTION_TYPES,
+  type Category,
+  type Transaction,
+  type TransactionPayload,
+  type TransactionType,
 } from "@/types/transaction";
 
 interface TransactionFormProps {
@@ -21,19 +24,36 @@ export function TransactionForm({
   onSubmit,
   onCancel,
 }: TransactionFormProps) {
-  const defaultCategory =
-    initialData?.category ?? categories[0]?.name ?? "Makanan";
+  const initialType: TransactionType = initialData?.type ?? "EXPENSE";
+  const [txType, setTxType] = useState<TransactionType>(initialType);
+
+  const filteredCategories = useMemo(
+    () => categories.filter((c) => c.type === txType),
+    [categories, txType]
+  );
 
   const [amount, setAmount] = useState<string>(
     initialData ? String(initialData.amount) : ""
   );
-  const [category, setCategory] = useState<string>(defaultCategory);
+  const [category, setCategory] = useState<string>(
+    initialData?.category ??
+      categories.find((c) => c.type === initialType)?.name ??
+      ""
+  );
   const [date, setDate] = useState<string>(
     initialData?.date ?? todayDateInput()
   );
   const [notes, setNotes] = useState<string>(initialData?.notes ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleTypeChange(nextType: TransactionType) {
+    setTxType(nextType);
+    const matching = categories.filter((c) => c.type === nextType);
+    if (!matching.some((c) => c.name === category)) {
+      setCategory(matching[0]?.name ?? "");
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -60,6 +80,7 @@ export function TransactionForm({
     try {
       setSubmitting(true);
       await onSubmit({
+        type: txType,
         amount: parsedAmount,
         category: category.trim(),
         date,
@@ -76,7 +97,7 @@ export function TransactionForm({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
             {initialData ? "Edit Transaksi" : "Tambah Transaksi"}
@@ -97,6 +118,34 @@ export function TransactionForm({
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <span className="block text-sm font-medium text-slate-700">
+              Tipe Klasifikasi
+            </span>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {TRANSACTION_TYPES.map((t) => {
+                const selected = txType === t.value;
+                return (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => handleTypeChange(t.value)}
+                    className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                      selected
+                        ? "border-blue-600 bg-blue-50 text-blue-700"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div>{t.label}</div>
+                    <div className="mt-0.5 text-[10px] font-normal text-slate-500">
+                      {t.cashDirection === "+" ? "+ Saldo Kas" : "- Saldo Kas"}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div>
             <label
               htmlFor="tx-amount"
@@ -119,23 +168,35 @@ export function TransactionForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="tx-category"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Kategori
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="tx-category"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Kategori
+                </label>
+                <Link
+                  href="/categories"
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                >
+                  Kelola
+                </Link>
+              </div>
               <select
                 id="tx-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.name}>
-                    {cat.name}
-                  </option>
-                ))}
+                {filteredCategories.length === 0 ? (
+                  <option value="">Belum ada kategori</option>
+                ) : (
+                  filteredCategories.map((cat) => (
+                    <option key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -166,7 +227,7 @@ export function TransactionForm({
             </label>
             <textarea
               id="tx-notes"
-              rows={3}
+              rows={2}
               maxLength={500}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -186,7 +247,7 @@ export function TransactionForm({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || filteredCategories.length === 0}
               className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting

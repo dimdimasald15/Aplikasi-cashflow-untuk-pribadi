@@ -6,12 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-
-interface Category {
-  id: string;
-  name: string;
-  color_code: string;
-}
+import { TRANSACTION_TYPES, type Category } from "@/types/transaction";
 
 interface CategoriesResponse {
   categories: Category[];
@@ -61,22 +56,30 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                Fase 3 — Manajemen Transaksi Aktif
+                5 Klasifikasi Cashflow & SPK Tersier
               </span>
               <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
                 Selamat Datang{user?.email ? `, ${user.email}` : ""}
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Catat transaksi manual di halaman Transaksi; grafik visualisasi
-                cashflow akan ditambahkan pada Fase 4.
+                Kelola transaksi dengan 5 klasifikasi, atur custom kategori,
+                atau evaluasi pembelian barang tersier lewat SPK.
               </p>
             </div>
-            <Link
-              href="/transactions"
-              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-            >
-              Kelola Transaksi
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/transactions"
+                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+              >
+                Kelola Transaksi
+              </Link>
+              <Link
+                href="/decision"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+              >
+                SPK Belanja
+              </Link>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -124,31 +127,43 @@ export default function DashboardPage() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                Kategori Standar
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                  Ringkasan Kategori (5 Tipe)
+                </h2>
+                <Link
+                  href="/categories"
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Kelola Kategori
+                </Link>
+              </div>
               {catLoading ? (
                 <p className="mt-4 text-sm text-slate-500">Memuat kategori...</p>
               ) : catError ? (
                 <p className="mt-4 text-sm text-red-600">{catError}</p>
-              ) : categories.length === 0 ? (
-                <p className="mt-4 text-sm text-slate-500">
-                  Belum ada kategori.
-                </p>
               ) : (
-                <ul className="mt-4 flex flex-wrap gap-2">
-                  {categories.map((cat) => (
-                    <li
-                      key={cat.id}
-                      className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-800"
-                    >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: cat.color_code }}
-                      />
-                      {cat.name}
-                    </li>
-                  ))}
+                <ul className="mt-4 space-y-2">
+                  {TRANSACTION_TYPES.map((t) => {
+                    const count = categories.filter(
+                      (c) => c.type === t.value
+                    ).length;
+                    return (
+                      <li
+                        key={t.value}
+                        className="flex items-center justify-between text-sm"
+                      >
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${t.badgeClass}`}
+                        >
+                          {t.label}
+                        </span>
+                        <span className="text-xs font-medium text-slate-600">
+                          {count} kategori
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>

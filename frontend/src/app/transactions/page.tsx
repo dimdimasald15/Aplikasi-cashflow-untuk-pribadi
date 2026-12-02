@@ -7,10 +7,13 @@ import { TransactionForm } from "@/components/TransactionForm";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { formatDateID, formatIDR } from "@/lib/format";
-import type {
-  Category,
-  Transaction,
-  TransactionPayload,
+import {
+  TRANSACTION_TYPES,
+  TRANSACTION_TYPE_MAP,
+  type Category,
+  type Transaction,
+  type TransactionPayload,
+  type TransactionType,
 } from "@/types/transaction";
 
 interface TransactionsResponse {
@@ -26,6 +29,7 @@ export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [monthFilter, setMonthFilter] = useState<string>("");
+  const [typeFilter, setTypeFilter] = useState<TransactionType | "">("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,27 +42,55 @@ export default function TransactionsPage() {
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of categories) {
+      map.set(`${c.type}:${c.name.toLowerCase()}`, c.color_code);
       map.set(c.name.toLowerCase(), c.color_code);
     }
     return map;
   }, [categories]);
 
-  const totalAmount = useMemo(
-    () => transactions.reduce((sum, tx) => sum + tx.amount, 0),
-    [transactions]
-  );
+  const filterableCategories = useMemo(() => {
+    if (!typeFilter) return categories;
+    return categories.filter((c) => c.type === typeFilter);
+  }, [categories, typeFilter]);
+
+  const summary = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    let investment = 0;
+    let debtIn = 0;
+    let debtOut = 0;
+
+    for (const tx of transactions) {
+      switch (tx.type) {
+        case "INCOME":
+          income += tx.amount;
+          break;
+        case "EXPENSE":
+          expense += tx.amount;
+          break;
+        case "INVESTMENT":
+          investment += tx.amount;
+          break;
+        case "DEBT_IN":
+          debtIn += tx.amount;
+          break;
+        case "DEBT_OUT":
+          debtOut += tx.amount;
+          break;
+      }
+    }
+
+    const cashBalance = income + debtIn - (expense + investment + debtOut);
+    return { income, expense, investment, debtIn, debtOut, cashBalance };
+  }, [transactions]);
 
   const loadTransactions = useCallback(async () => {
     if (!user) return;
-    const params = new URLSearchParams();
-    if (monthFilter) params.set("month", monthFilter);
-    if (categoryFilter) params.set("category", categoryFilter);
-    const qs = params.toString();
-    const path = qs ? `/api/v1/transactions?${qs}` : "/api/v1/transactions";
-
-    const data = await apiFetch<TransactionsResponse>(path);
+    const data = await apiFetch<TransactionsResponse>(
+      buildTransactionPath(monthFilter, typeFilter, categoryFilter)
+    );
     setTransactions(data.transactions ?? []);
-  }, [user, monthFilter, categoryFilter]);
+  }, [user, monthFilter, typeFilter, categoryFilter]);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +103,7 @@ export default function TransactionsPage() {
         const [catRes, txRes] = await Promise.all([
           apiFetch<CategoriesResponse>("/api/v1/categories"),
           apiFetch<TransactionsResponse>(
-            buildTransactionPath(monthFilter, categoryFilter)
+            buildTransactionPath(monthFilter, typeFilter, categoryFilter)
           ),
         ]);
         if (!active) return;
@@ -94,7 +126,7 @@ export default function TransactionsPage() {
     return () => {
       active = false;
     };
-  }, [user, monthFilter, categoryFilter]);
+  }, [user, monthFilter, typeFilter, categoryFilter]);
 
   async function handleSave(payload: TransactionPayload) {
     if (editingTx) {
@@ -136,16 +168,6 @@ export default function TransactionsPage() {
     }
   }
 
-  function openCreateModal() {
-    setEditingTx(null);
-    setFormOpen(true);
-  }
-
-  function openEditModal(tx: Transaction) {
-    setEditingTx(tx);
-    setFormOpen(true);
-  }
-
   return (
     <ProtectedRoute>
       <AppShell>
@@ -153,15 +175,19 @@ export default function TransactionsPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Manajemen Transaksi
+                Manajemen Transaksi (5 Klasifikasi)
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Catat, filter, ubah, dan hapus transaksi pengeluaran Anda.
+                Pisahkan arus kas Income, Expense, Investment, Hutang, dan
+                Piutang secara akurat.
               </p>
             </div>
             <button
               type="button"
-              onClick={openCreateModal}
+              onClick={() => {
+                setEditingTx(null);
+                setFormOpen(true);
+              }}
               disabled={categories.length === 0}
               className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -169,7 +195,60 @@ export default function TransactionsPage() {
             </button>
           </div>
 
-          <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:items-end">
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Saldo Kas
+              </p>
+              <p
+                className={`mt-1 text-lg font-bold ${
+                  summary.cashBalance >= 0 ? "text-slate-900" : "text-red-600"
+                }`}
+              >
+                {formatIDR(summary.cashBalance)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                ({transactions.length} transaksi)
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-emerald-700">
+                Total Income
+              </p>
+              <p className="mt-1 text-base font-bold text-emerald-800">
+                {formatIDR(summary.income)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-rose-700">
+                Total Expenses
+              </p>
+              <p className="mt-1 text-base font-bold text-rose-800">
+                {formatIDR(summary.expense)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-amber-700">
+                Investment
+              </p>
+              <p className="mt-1 text-base font-bold text-amber-800">
+                {formatIDR(summary.investment)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Hutang / Piutang
+              </p>
+              <p className="mt-1 text-xs font-semibold text-sky-700">
+                +Hutang: {formatIDR(summary.debtIn)}
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-purple-700">
+                -Piutang: {formatIDR(summary.debtOut)}
+              </p>
+            </div>
+          </section>
+
+          <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
             <div>
               <label
                 htmlFor="filter-month"
@@ -199,6 +278,31 @@ export default function TransactionsPage() {
 
             <div>
               <label
+                htmlFor="filter-type"
+                className="block text-xs font-medium uppercase tracking-wider text-slate-500"
+              >
+                Filter Tipe
+              </label>
+              <select
+                id="filter-type"
+                value={typeFilter}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value as TransactionType | "");
+                  setCategoryFilter("");
+                }}
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="">Semua Tipe</option>
+                {TRANSACTION_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
                 htmlFor="filter-category"
                 className="block text-xs font-medium uppercase tracking-wider text-slate-500"
               >
@@ -211,21 +315,12 @@ export default function TransactionsPage() {
                 className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value="">Semua Kategori</option>
-                {categories.map((cat) => (
+                {filterableCategories.map((cat) => (
                   <option key={cat.id} value={cat.name}>
                     {cat.name}
                   </option>
                 ))}
               </select>
-            </div>
-
-            <div className="rounded-xl bg-slate-50 px-4 py-2.5 text-right">
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                Total ({transactions.length} Transaksi)
-              </p>
-              <p className="mt-0.5 text-lg font-bold text-slate-900">
-                {formatIDR(totalAmount)}
-              </p>
             </div>
           </section>
 
@@ -257,6 +352,7 @@ export default function TransactionsPage() {
                     <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Tanggal</th>
+                        <th className="px-5 py-3">Tipe</th>
                         <th className="px-5 py-3">Kategori</th>
                         <th className="px-5 py-3">Catatan</th>
                         <th className="px-5 py-3 text-right">Nominal</th>
@@ -265,13 +361,27 @@ export default function TransactionsPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {transactions.map((tx) => {
+                        const typeMeta = TRANSACTION_TYPE_MAP[tx.type];
                         const color =
+                          categoryColorMap.get(
+                            `${tx.type}:${tx.category.toLowerCase()}`
+                          ) ??
                           categoryColorMap.get(tx.category.toLowerCase()) ??
                           "#64748b";
                         return (
                           <tr key={tx.id} className="hover:bg-slate-50/60">
                             <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
                               {formatDateID(tx.date)}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-3.5">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                                  typeMeta?.badgeClass ??
+                                  "border-slate-200 bg-slate-50 text-slate-700"
+                                }`}
+                              >
+                                {typeMeta?.label ?? tx.type}
+                              </span>
                             </td>
                             <td className="whitespace-nowrap px-5 py-3.5">
                               <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-800">
@@ -286,13 +396,17 @@ export default function TransactionsPage() {
                               {tx.notes || "-"}
                             </td>
                             <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-slate-900">
+                              {typeMeta?.cashDirection === "+" ? "+" : "-"}
                               {formatIDR(tx.amount)}
                             </td>
                             <td className="whitespace-nowrap px-5 py-3.5 text-right">
                               <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => openEditModal(tx)}
+                                  onClick={() => {
+                                    setEditingTx(tx);
+                                    setFormOpen(true);
+                                  }}
                                   className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                                 >
                                   Edit
@@ -315,20 +429,35 @@ export default function TransactionsPage() {
 
                 <ul className="divide-y divide-slate-100 md:hidden">
                   {transactions.map((tx) => {
+                    const typeMeta = TRANSACTION_TYPE_MAP[tx.type];
                     const color =
+                      categoryColorMap.get(
+                        `${tx.type}:${tx.category.toLowerCase()}`
+                      ) ??
                       categoryColorMap.get(tx.category.toLowerCase()) ??
                       "#64748b";
                     return (
                       <li key={tx.id} className="space-y-2 p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-800">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: color }}
-                            />
-                            {tx.category}
-                          </span>
+                              className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                typeMeta?.badgeClass ??
+                                "border-slate-200 bg-slate-50 text-slate-700"
+                              }`}
+                            >
+                              {typeMeta?.label ?? tx.type}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: color }}
+                              />
+                              {tx.category}
+                            </span>
+                          </div>
                           <span className="text-sm font-bold text-slate-900">
+                            {typeMeta?.cashDirection === "+" ? "+" : "-"}
                             {formatIDR(tx.amount)}
                           </span>
                         </div>
@@ -337,7 +466,10 @@ export default function TransactionsPage() {
                           <div className="flex gap-2">
                             <button
                               type="button"
-                              onClick={() => openEditModal(tx)}
+                              onClick={() => {
+                                setEditingTx(tx);
+                                setFormOpen(true);
+                              }}
                               className="font-medium text-blue-600"
                             >
                               Edit
@@ -414,9 +546,14 @@ export default function TransactionsPage() {
   );
 }
 
-function buildTransactionPath(month: string, category: string): string {
+function buildTransactionPath(
+  month: string,
+  typeFilter: TransactionType | "",
+  category: string
+): string {
   const params = new URLSearchParams();
   if (month) params.set("month", month);
+  if (typeFilter) params.set("type", typeFilter);
   if (category) params.set("category", category);
   const qs = params.toString();
   return qs ? `/api/v1/transactions?${qs}` : "/api/v1/transactions";

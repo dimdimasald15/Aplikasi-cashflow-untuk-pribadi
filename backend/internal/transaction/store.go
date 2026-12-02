@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"cashflow-backend/internal/category"
+
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
@@ -59,8 +61,14 @@ func (s *FirestoreStore) List(ctx context.Context, userID string, filter ListFil
 		if tx.ID == "" {
 			tx.ID = snap.Ref.ID
 		}
+		if tx.Type == "" {
+			tx.Type = category.TypeExpense
+		}
 
 		if filter.Month != "" && !strings.HasPrefix(tx.Date, filter.Month) {
+			continue
+		}
+		if filter.Type != "" && tx.Type != filter.Type {
 			continue
 		}
 		if filter.Category != "" && !strings.EqualFold(tx.Category, filter.Category) {
@@ -90,6 +98,7 @@ func (s *FirestoreStore) Create(ctx context.Context, userID string, input Create
 	tx := Transaction{
 		ID:                 docRef.ID,
 		UserID:             userID,
+		Type:               input.Type,
 		Amount:             input.Amount,
 		Category:           input.Category,
 		Date:               input.Date,
@@ -131,6 +140,7 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 	updated := Transaction{
 		ID:                 id,
 		UserID:             existing.UserID,
+		Type:               input.Type,
 		Amount:             input.Amount,
 		Category:           input.Category,
 		Date:               input.Date,
