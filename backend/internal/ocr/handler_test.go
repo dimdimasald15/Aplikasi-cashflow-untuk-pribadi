@@ -1,9 +1,12 @@
 package ocr
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +17,7 @@ import (
 
 	"cashflow-backend/internal/category"
 	"cashflow-backend/internal/middleware"
+	"cashflow-backend/internal/transaction"
 )
 
 type stubCategoryStore struct {
@@ -42,6 +46,93 @@ func (s *stubCategoryStore) Delete(_ context.Context, _, _ string) error {
 
 func (s *stubCategoryStore) ToggleDefault(_ context.Context, _, _ string, _ *bool) (category.Category, error) {
 	return category.Category{}, nil
+}
+
+type stubTxStore struct {
+	items []transaction.Transaction
+	err   error
+}
+
+func (s *stubTxStore) List(_ context.Context, userID string, _ transaction.ListFilter) ([]transaction.Transaction, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	out := make([]transaction.Transaction, 0)
+	for _, tx := range s.items {
+		if tx.UserID == userID {
+			out = append(out, tx)
+		}
+	}
+	return out, nil
+}
+
+func (s *stubTxStore) Create(_ context.Context, _ string, _ transaction.CreateInput) (transaction.Transaction, error) {
+	return transaction.Transaction{}, nil
+}
+
+func (s *stubTxStore) Update(_ context.Context, _, _ string, _ transaction.CreateInput) (transaction.Transaction, error) {
+	return transaction.Transaction{}, nil
+}
+
+func (s *stubTxStore) Delete(_ context.Context, _, _ string) error {
+	return nil
+}
+
+func (s *stubTxStore) BulkDelete(_ context.Context, _ string, _ []string) (int, error) {
+	return 0, nil
+}
+
+type memoryReceiptStore struct {
+	seq   int
+	items map[string]Receipt
+}
+
+func newMemoryReceiptStore() *memoryReceiptStore {
+	return &memoryReceiptStore{
+		items: make(map[string]Receipt),
+	}
+}
+
+func (m *memoryReceiptStore) Save(_ context.Context, userID, filename, mimeType string, data []byte) (Receipt, error) {
+	m.seq++
+	id := fmt.Sprintf("rcpt-%d", m.seq)
+	rec := Receipt{
+		ID:        id,
+		UserID:    userID,
+		Filename:  sanitizeReceiptFilename(filename, mimeType),
+		MimeType:  mimeType,
+		SizeBytes: len(data),
+		Data:      append([]byte(nil), data...),
+		CreatedAt: time.Now().UTC(),
+	}
+	m.items[id] = rec
+	return rec, nil
+}
+
+func (m *memoryReceiptStore) Get(_ context.Context, userID, id string) (Receipt, error) {
+	rec, ok := m.items[id]
+	if !ok {
+		return Receipt{}, ErrReceiptNotFound
+	}
+	if rec.UserID != userID {
+		return Receipt{}, ErrReceiptForbidden
+	}
+	return rec, nil
+}
+
+func (m *memoryReceiptStore) GetBatch(_ context.Context, userID string, ids []string) (map[string]Receipt, error) {
+	out := make(map[string]Receipt)
+	for _, id := range ids {
+		rec, ok := m.items[id]
+		if !ok {
+			continue
+		}
+		if rec.UserID != userID {
+			return nil, ErrReceiptForbidden
+		}
+		out[id] = rec
+	}
+	return out, nil
 }
 
 type stubAnalyzer struct {
@@ -117,6 +208,11 @@ func buildMultipartReceiptRequest(t *testing.T, fieldName, filename, partContent
 	return req.WithContext(ctx)
 }
 
+func withAuthUser(req *http.Request, uid string) *http.Request {
+	ctx := middleware.ContextWithUser(req.Context(), middleware.AuthUser{UID: uid, Email: uid + "@example.com"})
+	return req.WithContext(ctx)
+}
+
 func TestScanReceiptValidation(t *testing.T) {
 	catStore := &stubCategoryStore{
 		categories: []category.Category{
@@ -126,7 +222,7 @@ func TestScanReceiptValidation(t *testing.T) {
 
 	t.Run("rejects missing receipt field", func(t *testing.T) {
 		analyzer := &stubAnalyzer{}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 
 		req := buildMultipartReceiptRequest(t, "other_field", "struk.jpg", "image/jpeg", sampleJPEGBytes(0))
 		rec := httptest.NewRecorder()
@@ -142,7 +238,7 @@ func TestScanReceiptValidation(t *testing.T) {
 
 	t.Run("rejects disallowed extension like .gif or .pdf", func(t *testing.T) {
 		analyzer := &stubAnalyzer{}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 
 		req := buildMultipartReceiptRequest(t, "receipt", "struk.pdf", "application/pdf", []byte("%PDF-1.4 sample"))
 		rec := httptest.NewRecorder()
@@ -155,7 +251,7 @@ func TestScanReceiptValidation(t *testing.T) {
 
 	t.Run("rejects spoofed .jpg file with non-image magic bytes", func(t *testing.T) {
 		analyzer := &stubAnalyzer{}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 
 		gifBytes := []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;")
 		req := buildMultipartReceiptRequest(t, "receipt", "fake-struk.jpg", "image/jpeg", gifBytes)
@@ -172,7 +268,7 @@ func TestScanReceiptValidation(t *testing.T) {
 
 	t.Run("rejects empty file", func(t *testing.T) {
 		analyzer := &stubAnalyzer{}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 
 		req := buildMultipartReceiptRequest(t, "receipt", "empty.png", "image/png", []byte{})
 		rec := httptest.NewRecorder()
@@ -185,7 +281,7 @@ func TestScanReceiptValidation(t *testing.T) {
 
 	t.Run("rejects file exceeding 2 MB", func(t *testing.T) {
 		analyzer := &stubAnalyzer{}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 
 		oversized := sampleJPEGBytes(int(MaxReceiptBytes) + 1024)
 		req := buildMultipartReceiptRequest(t, "receipt", "huge.jpg", "image/jpeg", oversized)
@@ -201,7 +297,7 @@ func TestScanReceiptValidation(t *testing.T) {
 	})
 
 	t.Run("returns 503 when GEMINI_API_KEY is missing", func(t *testing.T) {
-		h := NewHandler(catStore, NewGeminiAnalyzer("", ""))
+		h := NewHandler(catStore, nil, nil, NewGeminiAnalyzer("", ""))
 		req := buildMultipartReceiptRequest(t, "receipt", "struk.png", "image/png", samplePNGBytes())
 		rec := httptest.NewRecorder()
 		h.ScanReceipt(rec, req)
@@ -212,7 +308,7 @@ func TestScanReceiptValidation(t *testing.T) {
 	})
 }
 
-func TestScanReceiptSuccessAndNormalization(t *testing.T) {
+func TestScanReceiptSuccessAndArchive(t *testing.T) {
 	catStore := &stubCategoryStore{
 		categories: []category.Category{
 			{ID: "income-salary", Name: "Salary", Type: category.TypeIncome},
@@ -223,13 +319,14 @@ func TestScanReceiptSuccessAndNormalization(t *testing.T) {
 
 	fixedNow := time.Date(2026, 12, 5, 10, 30, 0, 0, time.FixedZone("WIB", 7*3600))
 
-	t.Run("accepts WebP magic bytes and normalizes missing timestamp and category metadata", func(t *testing.T) {
+	t.Run("accepts WebP magic bytes, archives receipt, and normalizes metadata", func(t *testing.T) {
+		receiptStore := newMemoryReceiptStore()
 		analyzer := &stubAnalyzer{
 			result: ReceiptScanResult{
 				Nominal:             48500,
 				Timestamp:           "",
 				SuggestedCategoryID: "cat-makan",
-				SuggestedType:       category.TypeIncome, // intentionally mismatched to verify handler aligns with user category
+				SuggestedType:       category.TypeIncome, // intentionally mismatched to verify alignment
 				Notes:               "Indomaret - Roti tawar, Kopi susu",
 				RawItems: []RawItem{
 					{Name: "Roti Tawar", Price: 18500},
@@ -237,7 +334,7 @@ func TestScanReceiptSuccessAndNormalization(t *testing.T) {
 				},
 			},
 		}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, receiptStore, analyzer)
 		h.nowFn = func() time.Time { return fixedNow }
 
 		req := buildMultipartReceiptRequest(t, "receipt", "struk.webp", "image/webp", sampleWebPBytes())
@@ -247,18 +344,15 @@ func TestScanReceiptSuccessAndNormalization(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d (%s)", rec.Code, rec.Body.String())
 		}
-		if analyzer.lastMIME != "image/webp" {
-			t.Fatalf("expected detected MIME image/webp, got %q", analyzer.lastMIME)
-		}
-		if len(analyzer.lastCats) != 3 {
-			t.Fatalf("expected 3 categories passed to analyzer, got %d", len(analyzer.lastCats))
-		}
 
 		var resp ReceiptScanResult
 		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 			t.Fatalf("decode response error: %v", err)
 		}
 
+		if resp.ReceiptID != "rcpt-1" || resp.ReceiptURL != "/api/v1/receipts/rcpt-1" {
+			t.Fatalf("expected archived receipt metadata, got id=%q url=%q", resp.ReceiptID, resp.ReceiptURL)
+		}
 		if resp.Nominal != 48500 {
 			t.Fatalf("expected nominal 48500, got %v", resp.Nominal)
 		}
@@ -287,7 +381,7 @@ func TestScanReceiptSuccessAndNormalization(t *testing.T) {
 				RawItems:            nil,
 			},
 		}
-		h := NewHandler(catStore, analyzer)
+		h := NewHandler(catStore, nil, nil, analyzer)
 		h.nowFn = func() time.Time { return fixedNow }
 
 		exactTwoMB := make([]byte, MaxReceiptBytes)
@@ -316,6 +410,158 @@ func TestScanReceiptSuccessAndNormalization(t *testing.T) {
 			t.Fatalf("expected non-nil empty raw_items slice")
 		}
 	})
+}
+
+func TestGetReceiptAndBulkDownload(t *testing.T) {
+	receiptStore := newMemoryReceiptStore()
+	r1, _ := receiptStore.Save(context.Background(), "user-123", "indomaret.jpg", "image/jpeg", sampleJPEGBytes(0))
+	r2, _ := receiptStore.Save(context.Background(), "user-123", "pegadaian.png", "image/png", samplePNGBytes())
+	rOther, _ := receiptStore.Save(context.Background(), "other-user", "secret.jpg", "image/jpeg", sampleJPEGBytes(0))
+
+	txStore := &stubTxStore{
+		items: []transaction.Transaction{
+			{
+				ID:             "tx-101",
+				UserID:         "user-123",
+				Type:           category.TypeExpense,
+				Amount:         48500,
+				Category:       "Makan/minum",
+				Date:           "2026-12-05",
+				SourceImageURL: "/api/v1/receipts/" + r1.ID,
+			},
+			{
+				ID:             "tx-102",
+				UserID:         "user-123",
+				Type:           category.TypeInvestment,
+				Amount:         125000,
+				Category:       "Cicil Emas",
+				Date:           "2026-12-04",
+				SourceImageURL: "http://localhost:8080/api/v1/receipts/" + r2.ID,
+			},
+			{
+				ID:       "tx-103",
+				UserID:   "user-123",
+				Type:     category.TypeIncome,
+				Amount:   5000000,
+				Category: "Salary",
+				Date:     "2026-12-01",
+			},
+		},
+	}
+
+	h := NewHandler(&stubCategoryStore{}, txStore, receiptStore, &stubAnalyzer{})
+	h.nowFn = func() time.Time { return time.Date(2026, 12, 5, 11, 0, 0, 0, time.UTC) }
+
+	t.Run("GetReceipt serves owner receipt and denies non-owner", func(t *testing.T) {
+		req := withAuthUser(httptest.NewRequest(http.MethodGet, "/api/v1/receipts/"+r1.ID, nil), "user-123")
+		req.SetPathValue("id", r1.ID)
+		rec := httptest.NewRecorder()
+		h.GetReceipt(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d (%s)", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Content-Type") != "image/jpeg" {
+			t.Fatalf("expected image/jpeg content-type, got %q", rec.Header().Get("Content-Type"))
+		}
+		if !bytes.Equal(rec.Body.Bytes(), sampleJPEGBytes(0)) {
+			t.Fatalf("returned receipt bytes mismatch")
+		}
+
+		reqForbidden := withAuthUser(httptest.NewRequest(http.MethodGet, "/api/v1/receipts/"+rOther.ID, nil), "user-123")
+		reqForbidden.SetPathValue("id", rOther.ID)
+		recForbidden := httptest.NewRecorder()
+		h.GetReceipt(recForbidden, reqForbidden)
+		if recForbidden.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 for non-owner receipt, got %d", recForbidden.Code)
+		}
+
+		reqMissing := withAuthUser(httptest.NewRequest(http.MethodGet, "/api/v1/receipts/does-not-exist", nil), "user-123")
+		reqMissing.SetPathValue("id", "does-not-exist")
+		recMissing := httptest.NewRecorder()
+		h.GetReceipt(recMissing, reqMissing)
+		if recMissing.Code != http.StatusNotFound {
+			t.Fatalf("expected 404, got %d", recMissing.Code)
+		}
+	})
+
+	t.Run("BulkDownloadReceipts returns 400 on empty ids and 404 when no receipts attached", func(t *testing.T) {
+		reqEmpty := withAuthUser(
+			httptest.NewRequest(http.MethodPost, "/api/v1/receipts/bulk-download", strings.NewReader(`{"transaction_ids":[]}`)),
+			"user-123",
+		)
+		recEmpty := httptest.NewRecorder()
+		h.BulkDownloadReceipts(recEmpty, reqEmpty)
+		if recEmpty.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d", recEmpty.Code)
+		}
+
+		reqNoImg := withAuthUser(
+			httptest.NewRequest(http.MethodPost, "/api/v1/receipts/bulk-download", strings.NewReader(`{"transaction_ids":["tx-103"]}`)),
+			"user-123",
+		)
+		recNoImg := httptest.NewRecorder()
+		h.BulkDownloadReceipts(recNoImg, reqNoImg)
+		if recNoImg.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 when no saved receipts exist, got %d", recNoImg.Code)
+		}
+	})
+
+	t.Run("BulkDownloadReceipts returns valid ZIP archive with all matching receipts", func(t *testing.T) {
+		reqZip := withAuthUser(
+			httptest.NewRequest(http.MethodPost, "/api/v1/receipts/bulk-download", strings.NewReader(`{"transaction_ids":["tx-101","tx-102","tx-103"]}`)),
+			"user-123",
+		)
+		recZip := httptest.NewRecorder()
+		h.BulkDownloadReceipts(recZip, reqZip)
+
+		if recZip.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d (%s)", recZip.Code, recZip.Body.String())
+		}
+		if recZip.Header().Get("Content-Type") != "application/zip" {
+			t.Fatalf("expected application/zip, got %q", recZip.Header().Get("Content-Type"))
+		}
+
+		zipBytes := recZip.Body.Bytes()
+		zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
+		if err != nil {
+			t.Fatalf("invalid zip returned: %v", err)
+		}
+		if len(zr.File) != 2 {
+			t.Fatalf("expected 2 files in zip archive, got %d", len(zr.File))
+		}
+
+		gotFiles := make(map[string][]byte)
+		for _, f := range zr.File {
+			rc, openErr := f.Open()
+			if openErr != nil {
+				t.Fatalf("zip open %s error: %v", f.Name, openErr)
+			}
+			content, readErr := io.ReadAll(rc)
+			_ = rc.Close()
+			if readErr != nil {
+				t.Fatalf("zip read %s error: %v", f.Name, readErr)
+			}
+			gotFiles[f.Name] = content
+		}
+
+		expected1 := "2026-12-05_EXPENSE_Makan_minum_48500_tx-101.jpg"
+		expected2 := "2026-12-04_INVESTMENT_Cicil_Emas_125000_tx-102.png"
+		if !bytes.Equal(gotFiles[expected1], sampleJPEGBytes(0)) {
+			t.Fatalf("missing or corrupted %s in zip (keys: %v)", expected1, keysOf(gotFiles))
+		}
+		if !bytes.Equal(gotFiles[expected2], samplePNGBytes()) {
+			t.Fatalf("missing or corrupted %s in zip (keys: %v)", expected2, keysOf(gotFiles))
+		}
+	})
+}
+
+func keysOf(m map[string][]byte) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

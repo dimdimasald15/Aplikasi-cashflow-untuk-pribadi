@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"cashflow-backend/internal/httpx"
@@ -157,7 +158,8 @@ type Store interface {
 
 // FirestoreStore implements Store against Cloud Firestore.
 type FirestoreStore struct {
-	client *firestore.Client
+	client      *firestore.Client
+	seededUsers sync.Map
 }
 
 // NewFirestoreStore constructs a Firestore-backed category store.
@@ -178,19 +180,24 @@ func (s *FirestoreStore) ListForUser(ctx context.Context, userID string, filterT
 	}
 
 	// Check whether initial default categories have already been seeded for this user.
-	userDocRef := s.client.Collection("users").Doc(userID)
-	userSnap, userErr := userDocRef.Get(ctx)
-	alreadySeeded := false
+	// Skip extra user document read once confirmed seeded in memory for this server process.
+	_, alreadySeeded := s.seededUsers.Load(userID)
+	var userDocRef *firestore.DocumentRef
 	userDocExists := false
-	if userErr == nil {
-		userDocExists = true
-		if val, fieldErr := userSnap.DataAt("categories_seeded"); fieldErr == nil {
-			if seeded, ok := val.(bool); ok && seeded {
-				alreadySeeded = true
+	if !alreadySeeded {
+		userDocRef = s.client.Collection("users").Doc(userID)
+		userSnap, userErr := userDocRef.Get(ctx)
+		if userErr == nil {
+			userDocExists = true
+			if val, fieldErr := userSnap.DataAt("categories_seeded"); fieldErr == nil {
+				if seeded, ok := val.(bool); ok && seeded {
+					alreadySeeded = true
+					s.seededUsers.Store(userID, true)
+				}
 			}
+		} else if status.Code(userErr) != codes.NotFound {
+			return nil, fmt.Errorf("failed to check user seeding flag for %s: %w", userID, userErr)
 		}
-	} else if status.Code(userErr) != codes.NotFound {
-		return nil, fmt.Errorf("failed to check user seeding flag for %s: %w", userID, userErr)
 	}
 
 	if !alreadySeeded {
@@ -220,10 +227,11 @@ func (s *FirestoreStore) ListForUser(ctx context.Context, userID string, filterT
 			userCats = append(userCats, cat)
 		}
 
-		if userDocExists {
+		if userDocExists && userDocRef != nil {
 			if _, updErr := userDocRef.Update(ctx, []firestore.Update{{Path: "categories_seeded", Value: true}}); updErr != nil {
 				return nil, fmt.Errorf("failed to mark categories_seeded for user %s: %w", userID, updErr)
 			}
+			s.seededUsers.Store(userID, true)
 		}
 	}
 
@@ -558,7 +566,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	categories, err := h.store.ListForUser(r.Context(), authUser.UID, filterType)
 	if err != nil {
 		log.Printf("list categories error (%s): %v", authUser.UID, err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to load categories")
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to load categories")
 		return
 	}
 

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -49,19 +50,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(firebaseReady);
   const [syncedProfile, setSyncedProfile] = useState<SyncedUser | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const syncedUidRef = useRef<string | null>(null);
+  const syncPromiseRef = useRef<Promise<void> | null>(null);
 
-  const syncUserWithBackend = useCallback(async () => {
-    try {
-      setSyncError(null);
-      const profile = await apiFetch<SyncedUser>("/api/v1/users/sync", {
-        method: "POST",
-      });
-      setSyncedProfile(profile);
-    } catch (err) {
-      setSyncError(
-        err instanceof Error ? err.message : "Gagal menyinkronkan profil user."
-      );
+  const syncUserWithBackend = useCallback(async (force = false) => {
+    const auth = getFirebaseAuth();
+    const uid = auth?.currentUser?.uid ?? null;
+    if (!uid) return;
+
+    if (!force && syncedUidRef.current === uid) {
+      return;
     }
+    if (syncPromiseRef.current) {
+      return syncPromiseRef.current;
+    }
+
+    const promise = (async () => {
+      try {
+        setSyncError(null);
+        const profile = await apiFetch<SyncedUser>("/api/v1/users/sync", {
+          method: "POST",
+        });
+        syncedUidRef.current = uid;
+        setSyncedProfile(profile);
+      } catch (err) {
+        setSyncError(
+          err instanceof Error ? err.message : "Gagal menyinkronkan profil user."
+        );
+      } finally {
+        syncPromiseRef.current = null;
+      }
+    })();
+
+    syncPromiseRef.current = promise;
+    return promise;
   }, []);
 
   useEffect(() => {
@@ -75,8 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
 
       if (firebaseUser) {
-        await syncUserWithBackend();
+        await syncUserWithBackend(false);
       } else {
+        syncedUidRef.current = null;
         setSyncedProfile(null);
         setSyncError(null);
       }
@@ -143,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registerWithEmail,
         signInWithGoogle,
         logout,
-        refreshSync: syncUserWithBackend,
+        refreshSync: () => syncUserWithBackend(true),
         updateInitialBalance,
       }}
     >

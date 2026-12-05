@@ -178,7 +178,7 @@ func (h *Handler) Sync(w http.ResponseWriter, r *http.Request) {
 	u, created, err := h.store.SyncUser(r.Context(), authUser.UID, authUser.Email)
 	if err != nil {
 		log.Printf("user sync error (%s): %v", authUser.UID, err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to sync user profile")
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to sync user profile")
 		return
 	}
 
@@ -228,7 +228,7 @@ func (h *Handler) UpdateInitialBalance(w http.ResponseWriter, r *http.Request) {
 	u, err := h.store.UpdateInitialBalance(r.Context(), authUser.UID, authUser.Email, val)
 	if err != nil {
 		log.Printf("update initial balance error (%s): %v", authUser.UID, err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to update initial balance")
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to update initial balance")
 		return
 	}
 

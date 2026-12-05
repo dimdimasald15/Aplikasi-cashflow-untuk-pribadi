@@ -64,9 +64,10 @@ export async function apiFetch<T>(
 
 export async function apiDownload(
   path: string,
-  fallbackFilename: string
+  fallbackFilename: string,
+  options: RequestInit = {}
 ): Promise<{ blob: Blob; filename: string }> {
-  const headers = new Headers();
+  const headers = new Headers(options.headers);
   const auth = getFirebaseAuth();
 
   if (auth?.currentUser) {
@@ -74,8 +75,18 @@ export async function apiDownload(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    method: "GET",
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const targetUrl = /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path}`;
+  const res = await fetch(targetUrl, {
+    method: options.method ?? "GET",
+    ...options,
     headers,
   });
 

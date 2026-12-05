@@ -3,10 +3,39 @@ package httpx
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type ErrorResponse struct {
 	Error string `json:"error"`
+}
+
+// IsQuotaExceeded reports whether err represents a Firestore ResourceExhausted quota error.
+func IsQuotaExceeded(err error) bool {
+	if err == nil {
+		return false
+	}
+	if st, ok := status.FromError(err); ok && st.Code() == codes.ResourceExhausted {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "ResourceExhausted") || strings.Contains(msg, "Quota exceeded")
+}
+
+// WriteStoreError writes 429 when Firestore daily quota is exceeded, otherwise writes fallbackStatus + fallbackMessage.
+func WriteStoreError(w http.ResponseWriter, err error, fallbackStatus int, fallbackMessage string) {
+	if IsQuotaExceeded(err) {
+		WriteError(
+			w,
+			http.StatusTooManyRequests,
+			"Kuota harian Firestore terlampaui. Tunggu reset kuota harian Firebase (pukul 00:00 waktu Pasifik / ~15:00 WIB) atau upgrade project Firebase ke Blaze Plan.",
+		)
+		return
+	}
+	WriteError(w, fallbackStatus, fallbackMessage)
 }
 
 // WriteJSON serializes data as JSON and writes the HTTP status code.

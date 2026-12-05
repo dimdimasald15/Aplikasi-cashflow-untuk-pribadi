@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -175,7 +176,32 @@ func normalizeDate(raw string) (string, error) {
 	return "", errors.New("date must use YYYY-MM-DD or RFC3339 format")
 }
 
+var receiptPathRegex = regexp.MustCompile(`^/api/v1/receipts/([A-Za-z0-9_-]+)$`)
+
+// ExtractReceiptID extracts the stored receipt ID from a transaction's source_image_url
+// when it references /api/v1/receipts/{id} (either relative or full URL).
+func ExtractReceiptID(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	if matches := receiptPathRegex.FindStringSubmatch(trimmed); len(matches) == 2 {
+		return matches[1], true
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return "", false
+	}
+	if matches := receiptPathRegex.FindStringSubmatch(u.Path); len(matches) == 2 {
+		return matches[1], true
+	}
+	return "", false
+}
+
 func isAllowedImageURL(raw string) bool {
+	if _, ok := ExtractReceiptID(raw); ok && strings.HasPrefix(raw, "/api/v1/receipts/") {
+		return true
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return false

@@ -39,21 +39,39 @@ export default function DashboardPage() {
     (analytics?.month ? Number(analytics.month.split("-")[1]) : undefined);
 
   const analyticsPath =
-    effectiveYear !== undefined && effectiveMonthNum !== undefined
-      ? `/api/v1/dashboard/analytics?year=${effectiveYear}&month=${effectiveYear}-${String(effectiveMonthNum).padStart(2, "0")}`
-      : effectiveYear !== undefined
-        ? `/api/v1/dashboard/analytics?year=${effectiveYear}`
+    selectedYear !== null && selectedMonthNum !== null
+      ? `/api/v1/dashboard/analytics?year=${selectedYear}&month=${selectedYear}-${String(selectedMonthNum).padStart(2, "0")}`
+      : selectedYear !== null
+        ? `/api/v1/dashboard/analytics?year=${selectedYear}`
         : "/api/v1/dashboard/analytics";
 
   const loadDashboard = useCallback(async () => {
     if (!user) return;
-    const [analyticsRes, catRes] = await Promise.all([
-      apiFetch<DashboardAnalyticsResponse>(analyticsPath),
-      apiFetch<CategoriesResponse>("/api/v1/categories"),
-    ]);
+    const analyticsRes =
+      await apiFetch<DashboardAnalyticsResponse>(analyticsPath);
     setAnalytics(analyticsRes);
-    setCategories(catRes.categories ?? []);
   }, [user, analyticsPath]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCategories() {
+      if (!user) return;
+      try {
+        const catRes = await apiFetch<CategoriesResponse>("/api/v1/categories");
+        if (active) {
+          setCategories(catRes.categories ?? []);
+        }
+      } catch {
+        // category summary failure will be reflected via analytics error if global
+      }
+    }
+
+    loadCategories();
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -63,13 +81,10 @@ export default function DashboardPage() {
       try {
         setLoading(true);
         setError(null);
-        const [analyticsRes, catRes] = await Promise.all([
-          apiFetch<DashboardAnalyticsResponse>(analyticsPath),
-          apiFetch<CategoriesResponse>("/api/v1/categories"),
-        ]);
+        const analyticsRes =
+          await apiFetch<DashboardAnalyticsResponse>(analyticsPath);
         if (active) {
           setAnalytics(analyticsRes);
-          setCategories(catRes.categories ?? []);
         }
       } catch (err) {
         if (active) {

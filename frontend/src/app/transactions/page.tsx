@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { ReceiptPreviewModal } from "@/components/ReceiptPreviewModal";
 import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
 import { TransactionForm } from "@/components/TransactionForm";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiDownload, apiFetch } from "@/lib/api";
 import { computeWeekOfMonth, formatDateID, formatIDR } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
@@ -42,6 +43,9 @@ export default function TransactionsPage() {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [scannerOpen, setScannerOpen] = useState<boolean>(false);
   const [ocrDraft, setOcrDraft] = useState<OcrReceiptResponse | null>(null);
+  const [previewingTx, setPreviewingTx] = useState<Transaction | null>(null);
+  const [bulkDownloadingReceipts, setBulkDownloadingReceipts] =
+    useState<boolean>(false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
@@ -69,6 +73,26 @@ export default function TransactionsPage() {
   const partiallySelected =
     activeSelectedIds.length > 0 &&
     activeSelectedIds.length < transactions.length;
+
+  const visibleReceiptTxIds = useMemo(
+    () =>
+      transactions
+        .filter((tx) => Boolean(tx.source_image_url?.trim()))
+        .map((tx) => tx.id),
+    [transactions]
+  );
+
+  const selectedReceiptTxIds = useMemo(
+    () =>
+      transactions
+        .filter(
+          (tx) =>
+            activeSelectedSet.has(tx.id) &&
+            Boolean(tx.source_image_url?.trim())
+        )
+        .map((tx) => tx.id),
+    [transactions, activeSelectedSet]
+  );
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -238,6 +262,38 @@ export default function TransactionsPage() {
     }
   }
 
+  async function handleBulkDownloadReceipts(txIds: string[]) {
+    if (txIds.length === 0) return;
+    try {
+      setBulkDownloadingReceipts(true);
+      setError(null);
+      const { blob, filename } = await apiDownload(
+        "/api/v1/receipts/bulk-download",
+        "nota-transaksi.zip",
+        {
+          method: "POST",
+          body: JSON.stringify({ transaction_ids: txIds }),
+        }
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengunduh arsip nota transaksi."
+      );
+    } finally {
+      setBulkDownloadingReceipts(false);
+    }
+  }
+
   return (
     <ProtectedRoute>
       <AppShell wide>
@@ -299,6 +355,36 @@ export default function TransactionsPage() {
                   />
                 </svg>
                 Scan Struk (OCR)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkDownloadReceipts(visibleReceiptTxIds)}
+                disabled={
+                  visibleReceiptTxIds.length === 0 || bulkDownloadingReceipts
+                }
+                title={
+                  visibleReceiptTxIds.length === 0
+                    ? "Belum ada nota tersimpan pada daftar transaksi ini"
+                    : `Unduh ${visibleReceiptTxIds.length} nota tersimpan (.zip)`
+                }
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <svg
+                  className="h-4 w-4 text-emerald-600"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"
+                  />
+                </svg>
+                {bulkDownloadingReceipts
+                  ? "Mengunduh ZIP..."
+                  : `Download Nota (${visibleReceiptTxIds.length})`}
               </button>
               <button
                 type="button"
@@ -500,6 +586,7 @@ export default function TransactionsPage() {
                         <th className="px-4 py-3">Tipe</th>
                         <th className="px-4 py-3">Kategori</th>
                         <th className="px-4 py-3">Catatan</th>
+                        <th className="px-4 py-3 text-center">Nota</th>
                         <th className="px-4 py-3 text-right">Nominal</th>
                         <th className="px-4 py-3 text-right">Aksi</th>
                       </tr>
@@ -567,6 +654,37 @@ export default function TransactionsPage() {
                             <td className="max-w-xs truncate px-4 py-3.5 text-slate-600">
                               {tx.notes || "-"}
                             </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-center">
+                              {tx.source_image_url?.trim() ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewingTx(tx)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                >
+                                  <svg
+                                    className="h-3.5 w-3.5"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    strokeWidth={2}
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                  Lihat Nota
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">-</span>
+                              )}
+                            </td>
                             <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-900">
                               {typeMeta?.cashDirection === "+" ? "+" : "-"}
                               {formatIDR(tx.amount)}
@@ -576,6 +694,7 @@ export default function TransactionsPage() {
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setOcrDraft(null);
                                     setEditingTx(tx);
                                     setFormOpen(true);
                                   }}
@@ -680,9 +799,19 @@ export default function TransactionsPage() {
                               {formatDateID(tx.date)} • Minggu ke-{weekNum}
                             </span>
                             <div className="flex gap-3">
+                              {tx.source_image_url?.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewingTx(tx)}
+                                  className="font-medium text-emerald-700"
+                                >
+                                  Lihat Nota
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setOcrDraft(null);
                                   setEditingTx(tx);
                                   setFormOpen(true);
                                 }}
@@ -715,17 +844,29 @@ export default function TransactionsPage() {
         </div>
 
         {activeSelectedIds.length > 0 && (
-          <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl">
+          <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl">
             <span className="text-xs font-semibold sm:text-sm">
               {activeSelectedIds.length} item dipilih
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
                 className="rounded-xl border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
               >
                 Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  selectedReceiptTxIds.length === 0 || bulkDownloadingReceipts
+                }
+                onClick={() => handleBulkDownloadReceipts(selectedReceiptTxIds)}
+                className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {bulkDownloadingReceipts
+                  ? "Mengunduh..."
+                  : `Download Nota (${selectedReceiptTxIds.length})`}
               </button>
               <button
                 type="button"
@@ -736,6 +877,13 @@ export default function TransactionsPage() {
               </button>
             </div>
           </div>
+        )}
+
+        {previewingTx && (
+          <ReceiptPreviewModal
+            transaction={previewingTx}
+            onClose={() => setPreviewingTx(null)}
+          />
         )}
 
         {scannerOpen && (

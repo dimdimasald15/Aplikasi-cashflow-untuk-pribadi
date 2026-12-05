@@ -42,8 +42,19 @@ service cloud.firestore {
     //   - date: timestamp | string (required, Firestore timestamp or ISO 8601 date string <= 64 chars)
     //   - week: int (optional, 1..5)
     //   - notes: string (optional, max 500 chars)
-    //   - source_image_url: string (optional, max 1024 chars, empty or http(s):// / gs:// URL)
+    //   - source_image_url: string (optional, max 1024 chars, empty, http(s)://, gs://, or /api/v1/receipts/{id})
     //   - ocr_confidence_score: number (optional, 0..1 inclusive)
+    //   - created_at: timestamp | string (required, immutable, Firestore timestamp or ISO 8601 date string <= 64 chars)
+    //
+    // Collection: receipts
+    // Document ID: {receiptId}
+    // Fields:
+    //   - id: string (optional, 1..128 chars)
+    //   - user_id: string (required, immutable, must equal request.auth.uid)
+    //   - filename: string (required, 1..255 chars)
+    //   - mime_type: string enum (required, one of ['image/jpeg', 'image/png', 'image/webp'])
+    //   - size_bytes: int (required, > 0 && <= 2097152)
+    //   - data: bytes (required, > 0 && <= 2097152 bytes)
     //   - created_at: timestamp | string (required, immutable, Firestore timestamp or ISO 8601 date string <= 64 chars)
     //
     // ===============================================================
@@ -115,14 +126,15 @@ service cloud.firestore {
         (url.matches("^https://.*") || url.matches("^http://.*"));
     }
 
-    // Validate optional receipt image URL (http://, https://, gs://, or empty string)
+    // Validate optional receipt image URL (http://, https://, gs://, /api/v1/receipts/{id}, or empty string)
     function isValidOptionalImageUrl(field, maxLen) {
       return !(field in request.resource.data) ||
         (request.resource.data[field] is string &&
          request.resource.data[field].size() <= maxLen &&
          (request.resource.data[field] == "" ||
           isValidUrl(request.resource.data[field]) ||
-          request.resource.data[field].matches("^gs://.*")));
+          request.resource.data[field].matches("^gs://.*") ||
+          request.resource.data[field].matches("^/api/v1/receipts/[A-Za-z0-9_-]+$")));
     }
 
     // Validate email format
@@ -235,6 +247,32 @@ service cloud.firestore {
         isValidTimestampOrDateString(data.created_at);
     }
 
+    function isValidReceipt(data) {
+      return hasOnlyAllowedFields([
+          'id',
+          'user_id',
+          'filename',
+          'mime_type',
+          'size_bytes',
+          'data',
+          'created_at'
+        ]) &&
+        hasRequiredFields(['user_id', 'filename', 'mime_type', 'size_bytes', 'data', 'created_at']) &&
+        isValidOptionalString('id', 1, 128) &&
+        data.user_id is string &&
+        data.user_id == request.auth.uid &&
+        validStringLength('filename', 1, 255) &&
+        data.mime_type is string &&
+        data.mime_type in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.size_bytes is int &&
+        data.size_bytes > 0 &&
+        data.size_bytes <= 2097152 &&
+        data.data is bytes &&
+        data.data.size() > 0 &&
+        data.data.size() <= 2097152 &&
+        isValidTimestampOrDateString(data.created_at);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -289,6 +327,18 @@ service cloud.firestore {
         request.resource.data.user_id == request.auth.uid &&
         areImmutableFieldsUnchanged(['user_id', 'created_at']) &&
         isValidTransaction(request.resource.data);
+      allow delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // Receipts collection: strict ownership via user_id, immutable blobs (update denied), full schema validation on create.
+    match /receipts/{receiptId} {
+      allow read: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.user_id == request.auth.uid &&
+        isValidReceipt(request.resource.data);
+      allow update: if false;
       allow delete: if isAuthenticated() &&
         resource.data.user_id == request.auth.uid;
     }

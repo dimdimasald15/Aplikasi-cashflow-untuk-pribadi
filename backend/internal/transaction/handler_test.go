@@ -235,6 +235,20 @@ func TestValidateAndNormalize(t *testing.T) {
 		if err != nil || got.Week != 4 {
 			t.Fatalf("expected manual week 4, got %+v err=%v", got, err)
 		}
+
+		gotReceiptURL, err := ValidateAndNormalize(CreateInput{
+			Type:           "EXPENSE",
+			Amount:         15000,
+			Category:       "Makan/minum",
+			Date:           "2026-12-05",
+			SourceImageURL: "/api/v1/receipts/rcpt-123",
+		}, allowed)
+		if err != nil || gotReceiptURL.SourceImageURL != "/api/v1/receipts/rcpt-123" {
+			t.Fatalf("expected relative receipt URL to be allowed, got %+v err=%v", gotReceiptURL, err)
+		}
+		if id, ok := ExtractReceiptID(gotReceiptURL.SourceImageURL); !ok || id != "rcpt-123" {
+			t.Fatalf("expected ExtractReceiptID rcpt-123, got %q (%v)", id, ok)
+		}
 	})
 
 	invalidCases := []struct {

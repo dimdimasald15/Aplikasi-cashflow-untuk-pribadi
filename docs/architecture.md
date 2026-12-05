@@ -42,8 +42,16 @@
 
 ## OCR Scan Struk Belanja (Fase 5)
 - Endpoint `POST /api/v1/ocr/receipt` memvalidasi file upload `multipart/form-data` (field `receipt`, maksimal `2 MB`, hanya format gambar `image/jpeg`, `image/png`, dan `image/webp` berdasarkan ekstensi/header MIME serta *magic bytes* via `http.DetectContentType`) di API boundary sebelum meneruskan bytes gambar ke Gemini Flash Vision API (`gemini-3.5-flash-lite`).
-- Backend Go mengambil daftar kategori milik user (`category.Store.ListForUser`) sebagai konteks agar AI memilih `suggested_category_id` dan `suggested_type` yang valid untuk user tersebut, tanpa langsung menulis ke Firestore.
-- Di Frontend (`/transactions`, `ReceiptScannerModal.tsx`), file dibatasi `accept="image/jpeg,image/png,image/webp"` dan otomatis di-resize/kompresi menggunakan HTML5 `<canvas>` (dimensi terpanjang maksimal `1600px`, output `image/jpeg` kualitas `0.85`) sebelum dikirim ke API agar tetap di bawah `2 MB`; hasil JSON OCR mengisi form draft `TransactionForm` agar user selalu melakukan review/edit sebelum memanggil `POST /api/v1/transactions`.
+- Backend Go mengambil daftar kategori milik user (`category.Store.ListForUser`) sebagai konteks agar AI memilih `suggested_category_id` dan `suggested_type` yang valid untuk user tersebut, tanpa langsung menulis transaksi ke Firestore; gambar struk disimpan pada koleksi `receipts` (owner-scoped `user_id`) untuk menghasilkan `receipt_id` & `receipt_url` (`/api/v1/receipts/{id}`).
+- Preview & Bulk Download Nota dilayani di balik `middleware.RequireAuth` melalui `GET /api/v1/receipts/{id}` (verifikasi kepemilikan `user_id`) dan `POST /api/v1/receipts/bulk-download` (streaming arsip `.zip` menggunakan `archive/zip` stdlib).
+- Di Frontend (`/transactions`, `ReceiptScannerModal.tsx`), file dibatasi `accept="image/jpeg,image/png,image/webp"` dan otomatis di-resize/kompresi menggunakan HTML5 `<canvas>` (dimensi terpanjang maksimal `1600px`, output `image/jpeg` kualitas `0.85`) sebelum dikirim ke API agar tetap di bawah `2 MB`; hasil JSON OCR mengisi form draft `TransactionForm` (termasuk `source_image_url`) agar user selalu melakukan review/edit sebelum memanggil `POST /api/v1/transactions`. Tabel transaksi menyediakan modal **Preview Nota** dan tombol **Bulk Download Nota (.zip)**.
+
+## Konfigurasi Produksi & Deployment (Fase 6)
+- **Kredensial Firebase Fleksibel**: `firebase.NewClient` memprioritaskan `FIREBASE_CREDENTIALS_JSON` (menerima JSON mentah diawali `{` maupun string base64 yang di-decode menjadi JSON valid via `option.WithCredentialsJSON`), lalu melakukan fallback ke `GOOGLE_APPLICATION_CREDENTIALS` (`option.WithCredentialsFile`) untuk environment lokal agar setup development tidak berubah.
+- **Port & Healthcheck**: Server Go membaca `PORT` (default `8080`) dan menyediakan endpoint publik `GET /health` (`200 OK`, `{"status":"ok"}`) untuk liveness/readiness probe Cloud Run / Railway, di samping `GET /api/v1/health` untuk diagnosa koneksi Firestore.
+- **Multi-Origin CORS**: Middleware `httpx.CORS` mem-parsing `CORS_ALLOWED_ORIGIN` yang dipisahkan koma (misal `http://localhost:3000,https://cashflow.vercel.app`), mencocokkan header `Origin` secara presisi, dan menyertakan `Vary: Origin`.
+- **Containerisasi**: `backend/Dockerfile` menggunakan multi-stage build (`golang:1.23-alpine` dengan `GOTOOLCHAIN=auto` untuk kompatibilitas `go.mod` `1.26.0`, serta runtime `alpine:latest` dengan `ca-certificates` dan `tzdata`).
+- Panduan deployment lengkap (Cloud Run / Railway, Vercel, Firebase Authorized Domains, dan daftar ENV) terdokumentasi di `docs/deployment.md`.
 
 ## Konvensi Rekayasa Perangkat Lunak
 1. **Keterbacaan**: Utamakan kode yang jelas dan memiliki kepemilikan layer yang tegas.

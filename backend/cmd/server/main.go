@@ -52,12 +52,14 @@ func main() {
 		userStore     user.Store
 		categoryStore category.Store
 		txStore       transaction.Store
+		receiptStore  ocr.ReceiptStore
 	)
 	if fbClient != nil {
 		tokenVerifier = fbClient
 		userStore = user.NewFirestoreStore(fbClient.Firestore)
 		categoryStore = category.NewFirestoreStore(fbClient.Firestore)
 		txStore = transaction.NewFirestoreStore(fbClient.Firestore)
+		receiptStore = ocr.NewFirestoreReceiptStore(fbClient.Firestore)
 	}
 
 	userHandler := user.NewHandler(userStore)
@@ -66,7 +68,7 @@ func main() {
 	decisionHandler := decision.NewHandler(txStore, userStore)
 	dashboardHandler := dashboard.NewHandler(txStore, categoryStore, userStore)
 	ocrAnalyzer := ocr.NewGeminiAnalyzer(os.Getenv("GEMINI_API_KEY"), getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
-	ocrHandler := ocr.NewHandler(categoryStore, ocrAnalyzer)
+	ocrHandler := ocr.NewHandler(categoryStore, txStore, receiptStore, ocrAnalyzer)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
@@ -110,6 +112,8 @@ func main() {
 	mux.Handle("POST /api/v1/decision/evaluate", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(decisionHandler.Evaluate)))
 	mux.Handle("GET /api/v1/dashboard/analytics", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(dashboardHandler.Analytics)))
 	mux.Handle("POST /api/v1/ocr/receipt", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(ocrHandler.ScanReceipt)))
+	mux.Handle("GET /api/v1/receipts/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(ocrHandler.GetReceipt)))
+	mux.Handle("POST /api/v1/receipts/bulk-download", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(ocrHandler.BulkDownloadReceipts)))
 
 	addr := ":" + port
 	log.Printf("starting cashflow backend on %s", addr)

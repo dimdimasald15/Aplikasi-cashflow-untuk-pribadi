@@ -87,7 +87,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	items, err := h.store.List(r.Context(), authUser.UID, filter)
 	if err != nil {
 		log.Printf("list transactions error (%s): %v", authUser.UID, err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to load transactions")
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to load transactions")
 		return
 	}
 

@@ -147,6 +147,9 @@ export function TransactionForm({
         date,
         notes: notes.trim(),
       };
+      if (!isEditing && ocrDraft?.receipt_url) {
+        payload.source_image_url = ocrDraft.receipt_url;
+      }
       if (isEditing) {
         payload.week = week;
       }
@@ -189,6 +192,11 @@ export function TransactionForm({
             </p>
             <p className="mt-0.5 text-blue-800/80">
               Silakan tinjau atau ubah nilai sebelum menekan Simpan Transaksi.
+              {ocrDraft.receipt_url && (
+                <span className="ml-1 font-medium text-emerald-700">
+                  Foto nota otomatis dilampirkan ke transaksi.
+                </span>
+              )}
             </p>
             {ocrDraft.raw_items.length > 0 && (
               <div className="mt-2 max-h-28 overflow-y-auto rounded-lg border border-blue-100 bg-white/90 px-2.5 py-2">

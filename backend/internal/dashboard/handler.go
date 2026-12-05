@@ -185,7 +185,7 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 	txs, err := h.txStore.List(r.Context(), authUser.UID, transaction.ListFilter{})
 	if err != nil {
 		log.Printf("dashboard analytics load transactions error (%s): %v", authUser.UID, err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to load transactions")
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to load transactions")
 		return
 	}
 
@@ -194,7 +194,7 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 		loadedCats, catErr := h.catStore.ListForUser(r.Context(), authUser.UID, "")
 		if catErr != nil {
 			log.Printf("dashboard analytics load categories error (%s): %v", authUser.UID, catErr)
-			httpx.WriteError(w, http.StatusInternalServerError, "failed to load categories")
+			httpx.WriteStoreError(w, catErr, http.StatusInternalServerError, "failed to load categories")
 			return
 		}
 		cats = loadedCats
@@ -206,7 +206,7 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 		if uErr != nil {
 			if !errors.Is(uErr, user.ErrNotFound) {
 				log.Printf("dashboard analytics load user error (%s): %v", authUser.UID, uErr)
-				httpx.WriteError(w, http.StatusInternalServerError, "failed to load user profile")
+				httpx.WriteStoreError(w, uErr, http.StatusInternalServerError, "failed to load user profile")
 				return
 			}
 		} else {

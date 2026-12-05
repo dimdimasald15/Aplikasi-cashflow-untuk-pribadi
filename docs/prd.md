@@ -60,7 +60,10 @@ Individu urban dengan frekuensi belanja tinggi yang membutuhkan visibilitas cash
         *   `suggested_category_id` & `suggested_type`: dicocokkan dengan kategori milik user yang paling relevan.
         *   `notes`: format `[Nama Toko/Merchant] - [Ringkasan Item Utama]`.
         *   `raw_items`: array item & harga yang terbaca (`[{name, price}]`) untuk preview.
-    *   Mengembalikan hasil ekstraksi sebagai JSON **tanpa langsung menyimpannya ke database**; di halaman `/transactions`, tombol **Scan Struk (OCR)** membuka modal upload (drag-and-drop, file picker `accept="image/jpeg,image/png,image/webp"`, kamera `accept="image/jpeg,image/png,image/webp" capture="environment"`, preview gambar, auto-compress `<canvas>`, loading state), lalu mengisi otomatis Form Tambah Transaksi (Nominal, Tanggal, Tipe & Kategori, Catatan, Week otomatis) untuk ditinjau/diedit user sebelum disimpan.
+    *   Mengembalikan hasil ekstraksi sebagai JSON **tanpa langsung menyimpan transaksi ke `transactions`**; gambar struk yang sudah divalidasi & terkompresi disimpan sementara sebagai arsip nota user di koleksi `receipts` (mengembalikan `receipt_id` dan `receipt_url` `/api/v1/receipts/{id}`). Di halaman `/transactions`, tombol **Scan Struk (OCR)** membuka modal upload (drag-and-drop, file picker `accept="image/jpeg,image/png,image/webp"`, kamera `accept="image/jpeg,image/png,image/webp" capture="environment"`, preview gambar, auto-compress `<canvas>`, loading state), lalu mengisi otomatis Form Tambah Transaksi (Nominal, Tanggal, Tipe & Kategori, Catatan, Week otomatis, dan `source_image_url`) untuk ditinjau/diedit user sebelum disimpan.
+    *   **Preview & Bulk Download Nota di Halaman `/transactions`**:
+        *   Setiap transaksi yang memiliki nota tersimpan (`source_image_url`) menampilkan tombol **Lihat Nota** pada tabel daftar transaksi (desktop) & kartu mobile untuk membuka modal preview gambar struk (diambil secara aman menggunakan Firebase Auth Bearer token) beserta tombol unduh satuan.
+        *   Menyediakan fitur **Bulk Download Nota** (`POST /api/v1/receipts/bulk-download`) untuk mengunduh sekaligus arsip `.zip` seluruh nota yang tersimpan dari baris transaksi yang dicentang maupun seluruh nota yang tampil sesuai filter aktif.
 
 ## 4. Relasi Fitur
 Auth Module —mengautentikasi→ User Entity  
@@ -81,7 +84,7 @@ OCR/AI Service —menormalisasi gambar struk→ Transaction Entity
 *   **Backend API**: Go (`net/http` stdlib, Go 1.22+ method routing).
 *   **Database & Auth**: Firebase Authentication, Firebase Firestore (NoSQL), & Firebase Storage (untuk gambar struk).
 *   **Integrasi AI Multimodal**: Gemini Flash Vision API (`GEMINI_API_KEY`) untuk ekstraksi OCR struk terstruktur & klasifikasi kategori.
-*   **Deployment**: Vercel (Frontend) & Go backend service.
+*   **Deployment & Runtime Produksi**: Vercel (Frontend Next.js), container Docker multi-stage `backend/Dockerfile` untuk Google Cloud Run / Railway (Backend Go), mendukung `FIREBASE_CREDENTIALS_JSON` (raw JSON atau base64) maupun `GOOGLE_APPLICATION_CREDENTIALS`, multiple origins pada `CORS_ALLOWED_ORIGIN`, serta healthcheck publik `GET /health`.
 
 ## 7. List Tugas
 1.  Setup proyek Next.js, konfigurasi Tailwind, kerangka backend Go, dan inisialisasi Firebase SDK.
@@ -92,3 +95,4 @@ OCR/AI Service —menormalisasi gambar struk→ Transaction Entity
 6.  Pembaruan Manajemen Kategori (`is_default` per-user ownership, toggle On/Off, proteksi CRUD 403 saat locked) serta Fase 4 Dashboard Visualisasi Cashflow (Pivot Table, Rounded Line Graph, Donut Chart Expense, Smart Insights) dan Import/Export CSV.
 7.  Implementasi Fitur OCR Scan Struk Belanja (`POST /api/v1/ocr/receipt` dengan Gemini Flash Vision API + konteks kategori user di Go) serta modal upload & auto-fill Form Tambah Transaksi di `/transactions`.
 8.  Uji coba end-to-end flow: Upload Struk -> Gemini Vision OCR -> Review & Edit Draft di Form Transaksi -> Simpan -> Verifikasi Pivot Table & Dashboard.
+9.  Persiapan Deployment & Produksi (Fase 6): dukungan `FIREBASE_CREDENTIALS_JSON` (raw/base64) + fallback lokal, multi-origin `CORS_ALLOWED_ORIGIN`, endpoint `GET /health`, `backend/Dockerfile`, dan panduan deploy di `docs/deployment.md`.

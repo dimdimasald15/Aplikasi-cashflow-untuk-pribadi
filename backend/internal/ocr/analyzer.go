@@ -31,6 +31,8 @@ type RawItem struct {
 
 // ReceiptScanResult is the structured JSON returned by POST /api/v1/ocr/receipt.
 type ReceiptScanResult struct {
+	ReceiptID             string                   `json:"receipt_id,omitempty"`
+	ReceiptURL            string                   `json:"receipt_url,omitempty"`
 	Nominal               float64                  `json:"nominal"`
 	Timestamp             string                   `json:"timestamp"`
 	SuggestedCategoryID   string                   `json:"suggested_category_id"`
