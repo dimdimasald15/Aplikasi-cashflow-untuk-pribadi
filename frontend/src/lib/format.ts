@@ -28,3 +28,11 @@ export function todayDateInput(): string {
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+export function computeWeekOfMonth(dateStr: string): number {
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return 1;
+  const day = Number(parts[2]);
+  if (!Number.isFinite(day) || day < 1) return 1;
+  return Math.min(5, Math.ceil(day / 7));
+}

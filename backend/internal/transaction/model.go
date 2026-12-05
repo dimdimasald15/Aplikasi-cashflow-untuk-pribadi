@@ -24,6 +24,7 @@ type Transaction struct {
 	Amount             float64                  `json:"amount" firestore:"amount"`
 	Category           string                   `json:"category" firestore:"category"`
 	Date               string                   `json:"date" firestore:"date"`
+	Week               int                      `json:"week" firestore:"week"`
 	Notes              string                   `json:"notes,omitempty" firestore:"notes,omitempty"`
 	SourceImageURL     string                   `json:"source_image_url,omitempty" firestore:"source_image_url,omitempty"`
 	OCRConfidenceScore *float64                 `json:"ocr_confidence_score,omitempty" firestore:"ocr_confidence_score,omitempty"`
@@ -36,6 +37,7 @@ type CreateInput struct {
 	Amount             float64                  `json:"amount"`
 	Category           string                   `json:"category"`
 	Date               string                   `json:"date"`
+	Week               int                      `json:"week"`
 	Notes              string                   `json:"notes"`
 	SourceImageURL     string                   `json:"source_image_url"`
 	OCRConfidenceScore *float64                 `json:"ocr_confidence_score"`
@@ -57,7 +59,16 @@ func (e *ValidationError) Error() string {
 	return e.Message
 }
 
-// ValidateAndNormalize checks all boundary constraints and normalizes type, category, date, and strings.
+// ComputeWeekOfMonth calculates week index (1..5) using ceil(dayOfMonth / 7).
+func ComputeWeekOfMonth(dateStr string) int {
+	t, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		return 1
+	}
+	return int(math.Ceil(float64(t.Day()) / 7.0))
+}
+
+// ValidateAndNormalize checks all boundary constraints and normalizes type, category, date, week, and strings.
 func ValidateAndNormalize(in CreateInput, allowedByType map[category.TransactionType][]string) (CreateInput, error) {
 	txType, ok := category.ParseTransactionType(string(in.Type))
 	if !ok {
@@ -97,6 +108,13 @@ func ValidateAndNormalize(in CreateInput, allowedByType map[category.Transaction
 		return CreateInput{}, &ValidationError{Message: err.Error()}
 	}
 
+	week := in.Week
+	if week == 0 {
+		week = ComputeWeekOfMonth(normalizedDate)
+	} else if week < 1 || week > 5 {
+		return CreateInput{}, &ValidationError{Message: "week must be between 1 and 5"}
+	}
+
 	notes := strings.TrimSpace(in.Notes)
 	if len(notes) > 500 {
 		return CreateInput{}, &ValidationError{Message: "notes must not exceed 500 characters"}
@@ -124,6 +142,7 @@ func ValidateAndNormalize(in CreateInput, allowedByType map[category.Transaction
 		Amount:             in.Amount,
 		Category:           cat,
 		Date:               normalizedDate,
+		Week:               week,
 		Notes:              notes,
 		SourceImageURL:     imgURL,
 		OCRConfidenceScore: in.OCRConfidenceScore,

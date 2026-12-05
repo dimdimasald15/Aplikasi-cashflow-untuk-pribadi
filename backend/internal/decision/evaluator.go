@@ -99,7 +99,12 @@ func ValidateInput(in EvaluateInput) (EvaluateInput, error) {
 
 // Evaluate runs Hard Rules and Weighted Scoring on user transactions for referenceMonth (YYYY-MM).
 func Evaluate(in EvaluateInput, txs []transaction.Transaction, referenceMonth string) EvaluateResult {
-	metrics := computeMetrics(txs, referenceMonth)
+	return EvaluateWithInitialBalance(in, txs, referenceMonth, 0)
+}
+
+// EvaluateWithInitialBalance runs Hard Rules and Weighted Scoring including user's initial_balance in CashBalance.
+func EvaluateWithInitialBalance(in EvaluateInput, txs []transaction.Transaction, referenceMonth string, initialBalance float64) EvaluateResult {
+	metrics := computeMetrics(txs, referenceMonth, initialBalance)
 
 	hardFailures := make([]string, 0)
 	if metrics.CashBalance < in.ItemPrice {
@@ -220,8 +225,11 @@ func Evaluate(in EvaluateInput, txs []transaction.Transaction, referenceMonth st
 	}
 }
 
-func computeMetrics(txs []transaction.Transaction, referenceMonth string) CashflowMetrics {
-	m := CashflowMetrics{Month: referenceMonth}
+func computeMetrics(txs []transaction.Transaction, referenceMonth string, initialBalance float64) CashflowMetrics {
+	m := CashflowMetrics{
+		Month:       referenceMonth,
+		CashBalance: initialBalance,
+	}
 
 	for _, tx := range txs {
 		txType := tx.Type

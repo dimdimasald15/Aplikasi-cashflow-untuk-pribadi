@@ -61,3 +61,41 @@ export async function apiFetch<T>(
 
   return parsed as T;
 }
+
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string
+): Promise<{ blob: Blob; filename: string }> {
+  const headers = new Headers();
+  const auth = getFirebaseAuth();
+
+  if (auth?.currentUser) {
+    const token = await auth.currentUser.getIdToken();
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: "GET",
+    headers,
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    let errMessage = `HTTP ${res.status}`;
+    try {
+      const parsed = JSON.parse(text) as { error?: unknown };
+      if (typeof parsed.error === "string") {
+        errMessage = parsed.error;
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(res.status, errMessage);
+  }
+
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] ?? fallbackFilename;
+  const blob = await res.blob();
+  return { blob, filename };
+}

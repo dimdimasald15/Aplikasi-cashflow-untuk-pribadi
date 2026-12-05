@@ -11,21 +11,28 @@ import (
 	"cashflow-backend/internal/httpx"
 	"cashflow-backend/internal/middleware"
 	"cashflow-backend/internal/transaction"
+	"cashflow-backend/internal/user"
 )
 
 const maxRequestBodyBytes = 64 << 10
 
 // Handler exposes SPK purchase evaluation endpoints.
 type Handler struct {
-	txStore transaction.Store
-	now     func() time.Time
+	txStore   transaction.Store
+	userStore user.Store
+	now       func() time.Time
 }
 
-// NewHandler creates a decision HTTP handler backed by transaction.Store.
-func NewHandler(txStore transaction.Store) *Handler {
+// NewHandler creates a decision HTTP handler backed by transaction.Store and optional user.Store.
+func NewHandler(txStore transaction.Store, userStore ...user.Store) *Handler {
+	var uStore user.Store
+	if len(userStore) > 0 {
+		uStore = userStore[0]
+	}
 	return &Handler{
-		txStore: txStore,
-		now:     time.Now,
+		txStore:   txStore,
+		userStore: uStore,
+		now:       time.Now,
 	}
 }
 
@@ -69,7 +76,19 @@ func (h *Handler) Evaluate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	initialBalance := 0.0
+	if h.userStore != nil {
+		u, uErr := h.userStore.GetUser(r.Context(), authUser.UID)
+		if uErr == nil {
+			initialBalance = u.InitialBalance
+		} else if !errors.Is(uErr, user.ErrNotFound) {
+			log.Printf("decision evaluate load user error (%s): %v", authUser.UID, uErr)
+			httpx.WriteError(w, http.StatusInternalServerError, "failed to load user profile")
+			return
+		}
+	}
+
 	currentMonth := h.now().Format("2006-01")
-	result := Evaluate(input, txs, currentMonth)
+	result := EvaluateWithInitialBalance(input, txs, currentMonth, initialBalance)
 	httpx.WriteJSON(w, http.StatusOK, result)
 }

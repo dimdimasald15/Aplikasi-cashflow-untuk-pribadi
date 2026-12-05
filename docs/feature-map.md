@@ -7,10 +7,10 @@ flowchart TD
   %% Nodes
   app["Aplikasi Cashflow Pribadi"]:::module
   auth["Autentikasi Pengguna"]:::module
-  category["Manajemen Kategori (5 Tipe & Custom)"]:::module
-  transaction["Manajemen Transaksi (5 Tipe)"]:::module
+  category["Manajemen Kategori (5 Tipe & Lock is_default)"]:::module
+  transaction["Manajemen Transaksi & Import/Export CSV"]:::module
   spk["SPK Barang Tersier"]:::module
-  dashboard["Dashboard & Laporan"]:::module
+  dashboard["Dashboard Visualisasi (Pivot, Line, Donut, Insights)"]:::module
   receipt["Scan Struk (Interface & AI)"]:::module
   user["users"]:::entity
   categories["categories"]:::entity
@@ -20,13 +20,14 @@ flowchart TD
   %% Edges / Relations
   app -->|memakai| auth
   auth -->|kelola| user
-  app -->|kelola| category
-  category -->|menyimpan| categories
-  app -->|kelola| transaction
-  transaction -->|merujuk| categories
+  app -->|kelola & toggle is_default| category
+  category -->|menyimpan per user| categories
+  app -->|kelola & CSV| transaction
+  transaction -->|merujuk & auto-create EXPENSE| categories
   transaction -->|menyimpan| cashflow
   spk -->|mengevaluasi| cashflow
   dashboard -->|mengagregasi| cashflow
+  dashboard -->|mengelompokkan warna & tipe| categories
   receipt -->|menghasilkan draft| transaction
   app -->|terhubung ke| firebase
   user -->|memiliki| cashflow
@@ -41,12 +42,12 @@ flowchart TD
 ## Daftar Modul & Entitas
 - **Aplikasi Cashflow Pribadi** (Modul)
 - **Autentikasi Pengguna** (Modul)
-- **Manajemen Kategori (5 Tipe & Custom)** (Modul)
-- **Manajemen Transaksi (5 Tipe)** (Modul)
+- **Manajemen Kategori (5 Tipe & Lock `is_default`)** (Modul — seluruh kategori milik user di Firestore; `is_default == true` dapat di-CRUD, `is_default == false` terkunci)
+- **Manajemen Transaksi & Import/Export CSV** (Modul — header CSV `Timestamp,Month,Week,Category Cashflow,Nominal,Notes`)
 - **SPK Barang Tersier** (Modul)
-- **Dashboard & Laporan** (Modul)
-- **Scan Struk (Interface & AI)** (Modul)
+- **Dashboard Visualisasi** (Modul — Pivot Table Jan–Des, Rounded Line Graph Recharts, Monthly Expense Donut Chart, Smart Insights deterministik)
+- **Scan Struk (Interface & AI)** (Modul — Fase Lanjutan)
 - **users** (Basis Data / Entitas)
-- **categories** (Basis Data / Entitas)
+- **categories** (Basis Data / Entitas — semua dokumen memiliki `user_id` dan `is_default`)
 - **transactions** (Basis Data / Entitas)
 - **Firebase Backend** (Integrasi Eksternal)

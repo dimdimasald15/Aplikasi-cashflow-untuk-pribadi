@@ -12,10 +12,17 @@ const NAV_LINKS = [
   { href: "/decision", label: "SPK Belanja" },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+}) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const containerWidth = wide ? "max-w-[1376px]" : "max-w-5xl";
 
   async function handleLogout() {
     await logout();
@@ -25,7 +32,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div
+          className={`mx-auto flex w-full ${containerWidth} flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-6 lg:px-8`}
+        >
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             <Link
               href="/dashboard"
@@ -67,7 +76,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+      <main
+        className={`mx-auto w-full ${containerWidth} flex-1 px-3 py-6 sm:px-6 sm:py-8 lg:px-8`}
+      >
         {children}
       </main>
     </div>

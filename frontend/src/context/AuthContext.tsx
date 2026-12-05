@@ -23,6 +23,7 @@ import { apiFetch } from "@/lib/api";
 export interface SyncedUser {
   uid: string;
   email: string;
+  initial_balance: number;
   created_at: string;
 }
 
@@ -37,6 +38,7 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   refreshSync: () => Promise<void>;
+  updateInitialBalance: (initialBalance: number) => Promise<SyncedUser>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -120,6 +122,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   }, []);
 
+  const updateInitialBalance = useCallback(async (initialBalance: number) => {
+    const updated = await apiFetch<SyncedUser>("/api/v1/users/initial-balance", {
+      method: "PATCH",
+      body: JSON.stringify({ initial_balance: initialBalance }),
+    });
+    setSyncedProfile(updated);
+    return updated;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -133,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithGoogle,
         logout,
         refreshSync: syncUserWithBackend,
+        updateInitialBalance,
       }}
     >
       {children}

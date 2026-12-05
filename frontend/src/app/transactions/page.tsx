@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { CsvImportExportBar } from "@/components/CsvImportExportBar";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { TransactionForm } from "@/components/TransactionForm";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { formatDateID, formatIDR } from "@/lib/format";
+import { computeWeekOfMonth, formatDateID, formatIDR } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
   TRANSACTION_TYPE_MAP,
+  type BulkDeleteResponse,
   type Category,
   type Transaction,
   type TransactionPayload,
@@ -38,6 +40,31 @@ export default function TransactionsPage() {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState<boolean>(false);
+  const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
+
+  const visibleIdSet = useMemo(
+    () => new Set(transactions.map((tx) => tx.id)),
+    [transactions]
+  );
+
+  const activeSelectedIds = useMemo(
+    () => selectedIds.filter((id) => visibleIdSet.has(id)),
+    [selectedIds, visibleIdSet]
+  );
+
+  const activeSelectedSet = useMemo(
+    () => new Set(activeSelectedIds),
+    [activeSelectedIds]
+  );
+
+  const allSelected =
+    transactions.length > 0 && activeSelectedIds.length === transactions.length;
+  const partiallySelected =
+    activeSelectedIds.length > 0 &&
+    activeSelectedIds.length < transactions.length;
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -128,6 +155,20 @@ export default function TransactionsPage() {
     };
   }, [user, monthFilter, typeFilter, categoryFilter]);
 
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(transactions.map((tx) => tx.id));
+    }
+  }
+
+  function toggleRowSelection(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
   async function handleSave(payload: TransactionPayload) {
     if (editingTx) {
       await apiFetch<Transaction>(`/api/v1/transactions/${editingTx.id}`, {
@@ -158,6 +199,7 @@ export default function TransactionsPage() {
         method: "DELETE",
       });
       setDeletingTx(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== deletingTx.id));
       await loadTransactions();
     } catch (err) {
       setError(
@@ -168,10 +210,33 @@ export default function TransactionsPage() {
     }
   }
 
+  async function handleConfirmBulkDelete() {
+    if (activeSelectedIds.length === 0) return;
+    try {
+      setBulkDeleting(true);
+      setError(null);
+      await apiFetch<BulkDeleteResponse>("/api/v1/transactions/bulk-delete", {
+        method: "POST",
+        body: JSON.stringify({ ids: activeSelectedIds }),
+      });
+      setBulkConfirmOpen(false);
+      setSelectedIds([]);
+      await loadTransactions();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menghapus transaksi terpilih."
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
     <ProtectedRoute>
-      <AppShell>
-        <div className="space-y-6">
+      <AppShell wide>
+        <div className="space-y-6 pb-20">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -182,17 +247,38 @@ export default function TransactionsPage() {
                 Piutang secara akurat.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTx(null);
-                setFormOpen(true);
-              }}
-              disabled={categories.length === 0}
-              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              + Tambah Transaksi
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <CsvImportExportBar
+                month={monthFilter || undefined}
+                typeFilter={typeFilter}
+                categoryFilter={categoryFilter || undefined}
+                onImported={async () => {
+                  const [catRes, txRes] = await Promise.all([
+                    apiFetch<CategoriesResponse>("/api/v1/categories"),
+                    apiFetch<TransactionsResponse>(
+                      buildTransactionPath(
+                        monthFilter,
+                        typeFilter,
+                        categoryFilter
+                      )
+                    ),
+                  ]);
+                  setCategories(catRes.categories ?? []);
+                  setTransactions(txRes.transactions ?? []);
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTx(null);
+                  setFormOpen(true);
+                }}
+                disabled={categories.length === 0}
+                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                + Tambah Transaksi
+              </button>
+            </div>
           </div>
 
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -261,13 +347,19 @@ export default function TransactionsPage() {
                   id="filter-month"
                   type="month"
                   value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
+                  onChange={(e) => {
+                    setMonthFilter(e.target.value);
+                    setSelectedIds([]);
+                  }}
                   className="block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
                 {monthFilter && (
                   <button
                     type="button"
-                    onClick={() => setMonthFilter("")}
+                    onClick={() => {
+                      setMonthFilter("");
+                      setSelectedIds([]);
+                    }}
                     className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50"
                   >
                     Reset
@@ -289,6 +381,7 @@ export default function TransactionsPage() {
                 onChange={(e) => {
                   setTypeFilter(e.target.value as TransactionType | "");
                   setCategoryFilter("");
+                  setSelectedIds([]);
                 }}
                 className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
@@ -311,7 +404,10 @@ export default function TransactionsPage() {
               <select
                 id="filter-category"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  setSelectedIds([]);
+                }}
                 className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value="">Semua Kategori</option>
@@ -351,12 +447,27 @@ export default function TransactionsPage() {
                   <table className="min-w-full divide-y divide-slate-200 text-sm">
                     <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
-                        <th className="px-5 py-3">Tanggal</th>
-                        <th className="px-5 py-3">Tipe</th>
-                        <th className="px-5 py-3">Kategori</th>
-                        <th className="px-5 py-3">Catatan</th>
-                        <th className="px-5 py-3 text-right">Nominal</th>
-                        <th className="px-5 py-3 text-right">Aksi</th>
+                        <th className="w-10 px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label="Pilih semua transaksi yang tampil"
+                            checked={allSelected}
+                            ref={(el) => {
+                              if (el) {
+                                el.indeterminate = partiallySelected;
+                              }
+                            }}
+                            onChange={toggleSelectAll}
+                            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </th>
+                        <th className="px-4 py-3">Tanggal</th>
+                        <th className="px-4 py-3">Week</th>
+                        <th className="px-4 py-3">Tipe</th>
+                        <th className="px-4 py-3">Kategori</th>
+                        <th className="px-4 py-3">Catatan</th>
+                        <th className="px-4 py-3 text-right">Nominal</th>
+                        <th className="px-4 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -368,12 +479,39 @@ export default function TransactionsPage() {
                           ) ??
                           categoryColorMap.get(tx.category.toLowerCase()) ??
                           "#64748b";
+                        const weekNum =
+                          tx.week >= 1 && tx.week <= 5
+                            ? tx.week
+                            : computeWeekOfMonth(tx.date);
+                        const isChecked = activeSelectedSet.has(tx.id);
+
                         return (
-                          <tr key={tx.id} className="hover:bg-slate-50/60">
-                            <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
+                          <tr
+                            key={tx.id}
+                            className={
+                              isChecked
+                                ? "bg-blue-50/50 hover:bg-blue-50/70"
+                                : "hover:bg-slate-50/60"
+                            }
+                          >
+                            <td className="px-4 py-3.5">
+                              <input
+                                type="checkbox"
+                                aria-label={`Pilih transaksi ${tx.category} ${tx.date}`}
+                                checked={isChecked}
+                                onChange={() => toggleRowSelection(tx.id)}
+                                className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                              />
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">
                               {formatDateID(tx.date)}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-3.5">
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <span className="inline-flex rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                                Minggu ke-{weekNum}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
                               <span
                                 className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                                   typeMeta?.badgeClass ??
@@ -383,7 +521,7 @@ export default function TransactionsPage() {
                                 {typeMeta?.label ?? tx.type}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-5 py-3.5">
+                            <td className="whitespace-nowrap px-4 py-3.5">
                               <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-800">
                                 <span
                                   className="h-2 w-2 rounded-full"
@@ -392,14 +530,14 @@ export default function TransactionsPage() {
                                 {tx.category}
                               </span>
                             </td>
-                            <td className="max-w-xs truncate px-5 py-3.5 text-slate-600">
+                            <td className="max-w-xs truncate px-4 py-3.5 text-slate-600">
                               {tx.notes || "-"}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-slate-900">
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-900">
                               {typeMeta?.cashDirection === "+" ? "+" : "-"}
                               {formatIDR(tx.amount)}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
                               <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
@@ -427,76 +565,148 @@ export default function TransactionsPage() {
                   </table>
                 </div>
 
-                <ul className="divide-y divide-slate-100 md:hidden">
-                  {transactions.map((tx) => {
-                    const typeMeta = TRANSACTION_TYPE_MAP[tx.type];
-                    const color =
-                      categoryColorMap.get(
-                        `${tx.type}:${tx.category.toLowerCase()}`
-                      ) ??
-                      categoryColorMap.get(tx.category.toLowerCase()) ??
-                      "#64748b";
-                    return (
-                      <li key={tx.id} className="space-y-2 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                                typeMeta?.badgeClass ??
-                                "border-slate-200 bg-slate-50 text-slate-700"
-                              }`}
-                            >
-                              {typeMeta?.label ?? tx.type}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: color }}
+                <div className="md:hidden">
+                  <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-700">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        ref={(el) => {
+                          if (el) {
+                            el.indeterminate = partiallySelected;
+                          }
+                        }}
+                        onChange={toggleSelectAll}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>Pilih Semua ({transactions.length})</span>
+                    </label>
+                    {activeSelectedIds.length > 0 && (
+                      <span className="font-semibold text-blue-700">
+                        {activeSelectedIds.length} terpilih
+                      </span>
+                    )}
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {transactions.map((tx) => {
+                      const typeMeta = TRANSACTION_TYPE_MAP[tx.type];
+                      const color =
+                        categoryColorMap.get(
+                          `${tx.type}:${tx.category.toLowerCase()}`
+                        ) ??
+                        categoryColorMap.get(tx.category.toLowerCase()) ??
+                        "#64748b";
+                      const weekNum =
+                        tx.week >= 1 && tx.week <= 5
+                          ? tx.week
+                          : computeWeekOfMonth(tx.date);
+                      const isChecked = activeSelectedSet.has(tx.id);
+
+                      return (
+                        <li
+                          key={tx.id}
+                          className={`space-y-2 p-4 ${
+                            isChecked ? "bg-blue-50/40" : ""
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                aria-label={`Pilih transaksi ${tx.category} ${tx.date}`}
+                                checked={isChecked}
+                                onChange={() => toggleRowSelection(tx.id)}
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                               />
-                              {tx.category}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                    typeMeta?.badgeClass ??
+                                    "border-slate-200 bg-slate-50 text-slate-700"
+                                  }`}
+                                >
+                                  {typeMeta?.label ?? tx.type}
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: color }}
+                                  />
+                                  {tx.category}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="whitespace-nowrap text-sm font-bold text-slate-900">
+                              {typeMeta?.cashDirection === "+" ? "+" : "-"}
+                              {formatIDR(tx.amount)}
                             </span>
                           </div>
-                          <span className="text-sm font-bold text-slate-900">
-                            {typeMeta?.cashDirection === "+" ? "+" : "-"}
-                            {formatIDR(tx.amount)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span>{formatDateID(tx.date)}</span>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingTx(tx);
-                                setFormOpen(true);
-                              }}
-                              className="font-medium text-blue-600"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeletingTx(tx)}
-                              className="font-medium text-red-600"
-                            >
-                              Hapus
-                            </button>
+                          <div className="flex items-center justify-between pl-6 text-xs text-slate-500">
+                            <span>
+                              {formatDateID(tx.date)} • Minggu ke-{weekNum}
+                            </span>
+                            <div className="flex gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingTx(tx);
+                                  setFormOpen(true);
+                                }}
+                                className="font-medium text-blue-600"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingTx(tx)}
+                                className="font-medium text-red-600"
+                              >
+                                Hapus
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                        {tx.notes && (
-                          <p className="text-xs text-slate-600">{tx.notes}</p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                          {tx.notes && (
+                            <p className="pl-6 text-xs text-slate-600">
+                              {tx.notes}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               </>
             )}
           </section>
         </div>
 
+        {activeSelectedIds.length > 0 && (
+          <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl">
+            <span className="text-xs font-semibold sm:text-sm">
+              {activeSelectedIds.length} item dipilih
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="rounded-xl border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkConfirmOpen(true)}
+                className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Hapus Terpilih ({activeSelectedIds.length} item)
+              </button>
+            </div>
+          </div>
+        )}
+
         {formOpen && (
           <TransactionForm
+            key={editingTx?.id ?? "new"}
             categories={categories}
             initialData={editingTx}
             onSubmit={handleSave}
@@ -536,6 +746,44 @@ export default function TransactionsPage() {
                   className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
                 >
                   {deleting ? "Menghapus..." : "Ya, Hapus"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {bulkConfirmOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
+            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+              <h2 className="text-base font-bold text-slate-900">
+                Hapus {activeSelectedIds.length} Transaksi Terpilih?
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Sebanyak{" "}
+                <span className="font-semibold text-slate-900">
+                  {activeSelectedIds.length} transaksi
+                </span>{" "}
+                yang Anda pilih akan dihapus permanen sekaligus. Tindakan ini
+                tidak dapat dibatalkan.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkConfirmOpen(false)}
+                  disabled={bulkDeleting}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmBulkDelete}
+                  disabled={bulkDeleting}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {bulkDeleting
+                    ? "Menghapus..."
+                    : `Ya, Hapus (${activeSelectedIds.length})`}
                 </button>
               </div>
             </div>

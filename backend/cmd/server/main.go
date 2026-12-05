@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"cashflow-backend/internal/category"
+	"cashflow-backend/internal/dashboard"
 	"cashflow-backend/internal/decision"
 	"cashflow-backend/internal/firebase"
 	"cashflow-backend/internal/httpx"
@@ -61,7 +62,8 @@ func main() {
 	userHandler := user.NewHandler(userStore)
 	categoryHandler := category.NewHandler(categoryStore)
 	txHandler := transaction.NewHandler(txStore, categoryStore)
-	decisionHandler := decision.NewHandler(txStore)
+	decisionHandler := decision.NewHandler(txStore, userStore)
+	dashboardHandler := dashboard.NewHandler(txStore, categoryStore, userStore)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
@@ -89,15 +91,21 @@ func main() {
 	})
 
 	mux.Handle("POST /api/v1/users/sync", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.Sync)))
+	mux.Handle("PATCH /api/v1/users/initial-balance", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.UpdateInitialBalance)))
 	mux.Handle("GET /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.List)))
 	mux.Handle("POST /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Create)))
 	mux.Handle("PUT /api/v1/categories/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Update)))
+	mux.Handle("PATCH /api/v1/categories/{id}/toggle-default", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.ToggleDefault)))
 	mux.Handle("DELETE /api/v1/categories/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Delete)))
 	mux.Handle("GET /api/v1/transactions", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.List)))
 	mux.Handle("POST /api/v1/transactions", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Create)))
+	mux.Handle("GET /api/v1/transactions/export", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.ExportCSV)))
+	mux.Handle("POST /api/v1/transactions/import", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.ImportCSV)))
+	mux.Handle("POST /api/v1/transactions/bulk-delete", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.BulkDelete)))
 	mux.Handle("PUT /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Update)))
 	mux.Handle("DELETE /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Delete)))
 	mux.Handle("POST /api/v1/decision/evaluate", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(decisionHandler.Evaluate)))
+	mux.Handle("GET /api/v1/dashboard/analytics", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(dashboardHandler.Analytics)))
 
 	addr := ":" + port
 	log.Printf("starting cashflow backend on %s", addr)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -23,6 +24,15 @@ type listResponse struct {
 type deleteResponse struct {
 	Deleted bool   `json:"deleted"`
 	ID      string `json:"id"`
+}
+
+type bulkDeleteRequest struct {
+	IDs []string `json:"ids"`
+}
+
+type bulkDeleteResponse struct {
+	DeletedCount int      `json:"deleted_count"`
+	IDs          []string `json:"ids"`
 }
 
 // Handler exposes HTTP endpoints for transaction CRUD.
@@ -205,6 +215,85 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, deleteResponse{Deleted: true, ID: id})
+}
+
+// BulkDelete removes multiple transactions owned by the authenticated user using batch delete.
+func (h *Handler) BulkDelete(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
+		return
+	}
+
+	authUser, ok := middleware.UserFromContext(r.Context())
+	if !ok || authUser.UID == "" {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+
+	var raw bulkDeleteRequest
+	if err := dec.Decode(&raw); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		httpx.WriteError(w, http.StatusBadRequest, "payload must contain a single JSON object")
+		return
+	}
+
+	uniqueIDs, err := validateBulkDeleteIDs(raw.IDs)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	deletedCount, err := h.store.BulkDelete(r.Context(), authUser.UID, uniqueIDs)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "one or more transactions not found")
+			return
+		}
+		if errors.Is(err, ErrForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		log.Printf("bulk delete transactions error (%s): %v", authUser.UID, err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to bulk delete transactions")
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, bulkDeleteResponse{
+		DeletedCount: deletedCount,
+		IDs:          uniqueIDs,
+	})
+}
+
+func validateBulkDeleteIDs(rawIDs []string) ([]string, error) {
+	if len(rawIDs) == 0 {
+		return nil, errors.New("ids must contain at least one transaction id")
+	}
+
+	seen := make(map[string]struct{}, len(rawIDs))
+	unique := make([]string, 0, len(rawIDs))
+	for _, raw := range rawIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			return nil, errors.New("ids must not contain empty values")
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+
+	if len(unique) > maxBulkDeleteItems {
+		return nil, fmt.Errorf("cannot bulk delete more than %d transactions at once", maxBulkDeleteItems)
+	}
+	return unique, nil
 }
 
 func (h *Handler) decodeAndValidate(ctx context.Context, userID string, w http.ResponseWriter, r *http.Request) (CreateInput, error) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { todayDateInput } from "@/lib/format";
+import { computeWeekOfMonth, todayDateInput } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
   type Category,
@@ -24,6 +24,7 @@ export function TransactionForm({
   onSubmit,
   onCancel,
 }: TransactionFormProps) {
+  const isEditing = Boolean(initialData);
   const initialType: TransactionType = initialData?.type ?? "EXPENSE";
   const [txType, setTxType] = useState<TransactionType>(initialType);
 
@@ -32,16 +33,32 @@ export function TransactionForm({
     [categories, txType]
   );
 
+  const resolvedInitialCategory = useMemo(() => {
+    const matching = categories.filter((c) => c.type === initialType);
+    if (initialData?.category) {
+      const exactOrCaseMatch = matching.find(
+        (c) => c.name.toLowerCase() === initialData.category.trim().toLowerCase()
+      );
+      return exactOrCaseMatch ? exactOrCaseMatch.name : initialData.category;
+    }
+    return matching[0]?.name ?? "";
+  }, [categories, initialData, initialType]);
+
+  const normalizedInitialDate = initialData?.date
+    ? initialData.date.slice(0, 10)
+    : todayDateInput();
+
   const [amount, setAmount] = useState<string>(
     initialData ? String(initialData.amount) : ""
   );
-  const [category, setCategory] = useState<string>(
-    initialData?.category ??
-      categories.find((c) => c.type === initialType)?.name ??
-      ""
-  );
-  const [date, setDate] = useState<string>(
-    initialData?.date ?? todayDateInput()
+  const [category, setCategory] = useState<string>(resolvedInitialCategory);
+  const [date, setDate] = useState<string>(normalizedInitialDate);
+  const [week, setWeek] = useState<number>(
+    initialData
+      ? initialData.week >= 1 && initialData.week <= 5
+        ? initialData.week
+        : computeWeekOfMonth(normalizedInitialDate)
+      : computeWeekOfMonth(todayDateInput())
   );
   const [notes, setNotes] = useState<string>(initialData?.notes ?? "");
   const [submitting, setSubmitting] = useState(false);
@@ -72,6 +89,10 @@ export function TransactionForm({
       setError("Format tanggal tidak valid.");
       return;
     }
+    if (isEditing && (week < 1 || week > 5)) {
+      setError("Minggu ke- harus antara 1 sampai 5.");
+      return;
+    }
     if (notes.trim().length > 500) {
       setError("Catatan maksimal 500 karakter.");
       return;
@@ -79,13 +100,17 @@ export function TransactionForm({
 
     try {
       setSubmitting(true);
-      await onSubmit({
+      const payload: TransactionPayload = {
         type: txType,
         amount: parsedAmount,
         category: category.trim(),
         date,
         notes: notes.trim(),
-      });
+      };
+      if (isEditing) {
+        payload.week = week;
+      }
+      await onSubmit(payload);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Gagal menyimpan transaksi."
@@ -100,7 +125,7 @@ export function TransactionForm({
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
-            {initialData ? "Edit Transaksi" : "Tambah Transaksi"}
+            {isEditing ? "Edit Transaksi" : "Tambah Transaksi"}
           </h2>
           <button
             type="button"
@@ -191,11 +216,19 @@ export function TransactionForm({
                 {filteredCategories.length === 0 ? (
                   <option value="">Belum ada kategori</option>
                 ) : (
-                  filteredCategories.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))
+                  <>
+                    {category &&
+                      !filteredCategories.some(
+                        (cat) => cat.name === category
+                      ) && (
+                        <option value={category}>{category} (tersimpan)</option>
+                      )}
+                    {filteredCategories.map((cat) => (
+                      <option key={cat.id} value={cat.name}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </>
                 )}
               </select>
             </div>
@@ -215,8 +248,36 @@ export function TransactionForm({
                 onChange={(e) => setDate(e.target.value)}
                 className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
+              {!isEditing && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Otomatis masuk ke Minggu ke-{computeWeekOfMonth(date)}
+                </p>
+              )}
             </div>
           </div>
+
+          {isEditing && (
+            <div>
+              <label
+                htmlFor="tx-week"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Minggu ke- (Week)
+              </label>
+              <select
+                id="tx-week"
+                value={week}
+                onChange={(e) => setWeek(Number(e.target.value))}
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                {[1, 2, 3, 4, 5].map((w) => (
+                  <option key={w} value={w}>
+                    Minggu ke-{w}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label
@@ -252,7 +313,7 @@ export function TransactionForm({
             >
               {submitting
                 ? "Menyimpan..."
-                : initialData
+                : isEditing
                   ? "Simpan Perubahan"
                   : "Simpan Transaksi"}
             </button>

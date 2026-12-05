@@ -14,19 +14,21 @@ service cloud.firestore {
     // Fields:
     //   - uid: string (required, immutable, must equal document ID {uid} and request.auth.uid)
     //   - email: string (required, non-empty, max 320 chars, valid email format)
+    //   - categories_seeded: bool (optional, indicates whether default categories have been seeded)
+    //   - initial_balance: number (optional, default 0, >= 0 when present)
     //   - created_at: timestamp | string (required, immutable, Firestore timestamp or ISO 8601 date string <= 64 chars)
     //
     // Collection: categories
     // Document ID: {categoryId}
-    // System default categories (is_default == true, user_id == "") are seeded/managed via Admin SDK;
-    // users can read system defaults + their own custom categories, and CRUD only their own custom categories.
+    // Both system-seeded and user-created custom categories are stored as user-owned documents
+    // (user_id == request.auth.uid), with boolean is_default controlling edit/delete lock state.
     // Fields:
     //   - id: string (optional, 1..128 chars)
-    //   - user_id: string (required, immutable on update; "" for system defaults or request.auth.uid for custom)
+    //   - user_id: string (required, immutable on update, must equal request.auth.uid)
     //   - name: string (required, 1..64 chars)
     //   - type: string enum (required, one of ['INCOME', 'EXPENSE', 'INVESTMENT', 'DEBT_IN', 'DEBT_OUT'])
     //   - color_code: string (required, hex color ^#[0-9a-fA-F]{6}$, max 16 chars)
-    //   - is_default: bool (required, immutable on update; must be false for client writes)
+    //   - is_default: bool (required; when false, only toggling is_default is allowed on update and delete is denied)
     //   - created_at: timestamp | string (optional, immutable on update, Firestore timestamp or ISO 8601 date string <= 64 chars)
     //
     // Collection: transactions
@@ -38,6 +40,7 @@ service cloud.firestore {
     //   - amount: number (required, > 0)
     //   - category: string (required, non-empty, max 64 chars)
     //   - date: timestamp | string (required, Firestore timestamp or ISO 8601 date string <= 64 chars)
+    //   - week: int (optional, 1..5)
     //   - notes: string (optional, max 500 chars)
     //   - source_image_url: string (optional, max 1024 chars, empty or http(s):// / gs:// URL)
     //   - ocr_confidence_score: number (optional, 0..1 inclusive)
@@ -166,7 +169,7 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidUser(data, uid) {
-      return hasOnlyAllowedFields(['uid', 'email', 'created_at']) &&
+      return hasOnlyAllowedFields(['uid', 'email', 'categories_seeded', 'initial_balance', 'created_at']) &&
         hasRequiredFields(['uid', 'email', 'created_at']) &&
         data.uid is string &&
         data.uid == uid &&
@@ -174,6 +177,8 @@ service cloud.firestore {
         data.email.size() > 0 &&
         data.email.size() <= 320 &&
         isValidEmail(data.email) &&
+        (!('categories_seeded' in data) || data.categories_seeded is bool) &&
+        (!('initial_balance' in data) || (data.initial_balance is number && data.initial_balance >= 0)) &&
         isValidTimestampOrDateString(data.created_at);
     }
 
@@ -190,13 +195,11 @@ service cloud.firestore {
         hasRequiredFields(['user_id', 'name', 'type', 'color_code', 'is_default']) &&
         isValidOptionalString('id', 1, 128) &&
         data.user_id is string &&
-        (data.user_id == "" || data.user_id == request.auth.uid) &&
+        data.user_id == request.auth.uid &&
         validStringLength('name', 1, 64) &&
         isValidTransactionType(data.type) &&
         isValidHexColor(data.color_code) &&
         data.is_default is bool &&
-        ((data.is_default == true && data.user_id == "") ||
-         (data.is_default == false && data.user_id == request.auth.uid)) &&
         (!('created_at' in data) || isValidTimestampOrDateString(data.created_at));
     }
 
@@ -208,6 +211,7 @@ service cloud.firestore {
           'amount',
           'category',
           'date',
+          'week',
           'notes',
           'source_image_url',
           'ocr_confidence_score',
@@ -221,6 +225,7 @@ service cloud.firestore {
         isPositive('amount') &&
         validStringLength('category', 1, 64) &&
         isValidTimestampOrDateString(data.date) &&
+        (!('week' in data) || (data.week is int && data.week >= 1 && data.week <= 5)) &&
         isValidOptionalString('notes', 0, 500) &&
         isValidOptionalImageUrl('source_image_url', 1024) &&
         (!('ocr_confidence_score' in data) ||
@@ -249,28 +254,27 @@ service cloud.firestore {
     }
 
     // Categories collection:
-    // - read: authenticated users can read system defaults or their own custom categories.
-    // - create/update/delete: authenticated users can manage ONLY their own custom categories (is_default == false).
+    // - read: authenticated users can read only their own categories (user_id == request.auth.uid).
+    // - create: owner-only with full schema validation (is_default may be true or false).
+    // - update: owner-only, immutable user_id/created_at, full schema validation, and lock enforcement
+    //   (when is_default == false, only toggling is_default is allowed; when is_default == true, fields may be edited).
+    // - delete: owner-only, allowed only when unlocked (is_default == true).
     match /categories/{categoryId} {
-      allow read: if isAuthenticated() && (
-        resource.data.is_default == true ||
-        resource.data.user_id == "" ||
-        resource.data.user_id == request.auth.uid
-      );
+      allow read: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
       allow create: if isAuthenticated() &&
-        request.resource.data.is_default == false &&
         request.resource.data.user_id == request.auth.uid &&
         isValidCategory(request.resource.data);
       allow update: if isAuthenticated() &&
-        resource.data.is_default == false &&
         resource.data.user_id == request.auth.uid &&
-        request.resource.data.is_default == false &&
         request.resource.data.user_id == request.auth.uid &&
-        areImmutableFieldsUnchanged(['user_id', 'is_default', 'created_at']) &&
-        isValidCategory(request.resource.data);
+        areImmutableFieldsUnchanged(['user_id', 'created_at']) &&
+        isValidCategory(request.resource.data) &&
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_default']) ||
+         resource.data.is_default == true);
       allow delete: if isAuthenticated() &&
-        resource.data.is_default == false &&
-        resource.data.user_id == request.auth.uid;
+        resource.data.user_id == request.auth.uid &&
+        resource.data.is_default == true;
     }
 
     // Transactions collection: strict ownership via user_id, immutable ownership/created_at, full schema validation.

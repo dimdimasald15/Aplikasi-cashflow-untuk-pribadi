@@ -83,6 +83,7 @@ export interface Transaction {
   amount: number;
   category: string;
   date: string; // YYYY-MM-DD
+  week: number; // 1..5
   notes?: string;
   source_image_url?: string;
   ocr_confidence_score?: number;
@@ -94,9 +95,15 @@ export interface TransactionPayload {
   amount: number;
   category: string;
   date: string;
+  week?: number;
   notes?: string;
   source_image_url?: string;
   ocr_confidence_score?: number;
+}
+
+export interface BulkDeleteResponse {
+  deleted_count: number;
+  ids: string[];
 }
 
 export interface DecisionEvaluateRequest {
@@ -137,4 +144,98 @@ export interface DecisionEvaluateResponse {
   indicators: DecisionIndicator[];
   metrics: DecisionMetrics;
   reasons: string[];
+}
+
+export interface MonthlyLinePoint {
+  month: number;
+  label: string;
+  total_income: number;
+  total_expenses: number;
+  net_income: number;
+  cash_surplus_deficit: number;
+}
+
+export interface ExpenseSlice {
+  category: string;
+  color_code: string;
+  amount: number;
+  percentage: number;
+}
+
+export interface ExpenseDonut {
+  month: string;
+  total_expense: number;
+  items: ExpenseSlice[];
+}
+
+export interface PivotCategoryRow {
+  category: string;
+  color_code: string;
+  monthly_amounts: number[];
+  year_total: number;
+}
+
+export interface PivotTypeGroup {
+  type: TransactionType;
+  label: string;
+  total_label: string;
+  monthly_totals: number[];
+  year_total: number;
+  categories: PivotCategoryRow[];
+}
+
+export interface PivotTable {
+  year: number;
+  months: string[];
+  initial_balance: number;
+  saldo_last_month_monthly: number[];
+  saldo_last_month_year: number;
+  net_income_monthly: number[];
+  net_income_year: number;
+  total_income_monthly: number[];
+  total_income_year: number;
+  groups: PivotTypeGroup[];
+  surplus_deficit_monthly: number[];
+  surplus_deficit_year: number;
+  expense_income_pct_monthly: Array<number | null>;
+  expense_income_pct_year: number | null;
+  grand_monthly_cashflow: number[];
+  grand_year_cashflow: number;
+  saldo_monthly: number[];
+  saldo_year: number;
+}
+
+export interface SmartInsights {
+  month: string;
+  previous_month: string;
+  top_expense_category: string;
+  top_expense_amount: number;
+  top_expense_percentage: number;
+  current_month_expense: number;
+  previous_month_expense: number;
+  expense_change_percentage: number;
+  expense_change_direction: "UP" | "DOWN" | "FLAT" | "NO_PREVIOUS";
+  current_month_income: number;
+  current_month_total_income: number;
+  current_month_surplus_deficit: number;
+  expense_to_income_percentage: number | null;
+  savings_investment_ratio: number;
+  has_income: boolean;
+}
+
+export interface DashboardAnalyticsResponse {
+  year: number;
+  month: string;
+  available_years: number[];
+  line_series: MonthlyLinePoint[];
+  expense_donut: ExpenseDonut;
+  pivot_table: PivotTable;
+  insights: SmartInsights;
+}
+
+export interface CsvImportResponse {
+  imported_count: number;
+  created_categories: Category[];
+  skipped_count: number;
+  errors: string[];
 }

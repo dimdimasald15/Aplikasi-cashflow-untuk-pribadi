@@ -15,12 +15,15 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const maxBulkDeleteItems = 500
+
 // Store defines persistence operations for user-scoped cashflow transactions.
 type Store interface {
 	List(ctx context.Context, userID string, filter ListFilter) ([]Transaction, error)
 	Create(ctx context.Context, userID string, input CreateInput) (Transaction, error)
 	Update(ctx context.Context, userID, id string, input CreateInput) (Transaction, error)
 	Delete(ctx context.Context, userID, id string) error
+	BulkDelete(ctx context.Context, userID string, ids []string) (int, error)
 }
 
 // FirestoreStore implements Store using Cloud Firestore.
@@ -64,6 +67,9 @@ func (s *FirestoreStore) List(ctx context.Context, userID string, filter ListFil
 		if tx.Type == "" {
 			tx.Type = category.TypeExpense
 		}
+		if tx.Week < 1 || tx.Week > 5 {
+			tx.Week = ComputeWeekOfMonth(tx.Date)
+		}
 
 		if filter.Month != "" && !strings.HasPrefix(tx.Date, filter.Month) {
 			continue
@@ -94,6 +100,11 @@ func (s *FirestoreStore) Create(ctx context.Context, userID string, input Create
 		return Transaction{}, fmt.Errorf("firestore client is not initialized")
 	}
 
+	week := input.Week
+	if week < 1 || week > 5 {
+		week = ComputeWeekOfMonth(input.Date)
+	}
+
 	docRef := s.client.Collection("transactions").NewDoc()
 	tx := Transaction{
 		ID:                 docRef.ID,
@@ -102,6 +113,7 @@ func (s *FirestoreStore) Create(ctx context.Context, userID string, input Create
 		Amount:             input.Amount,
 		Category:           input.Category,
 		Date:               input.Date,
+		Week:               week,
 		Notes:              input.Notes,
 		SourceImageURL:     input.SourceImageURL,
 		OCRConfidenceScore: input.OCRConfidenceScore,
@@ -137,6 +149,11 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 		return Transaction{}, ErrForbidden
 	}
 
+	week := input.Week
+	if week < 1 || week > 5 {
+		week = ComputeWeekOfMonth(input.Date)
+	}
+
 	updated := Transaction{
 		ID:                 id,
 		UserID:             existing.UserID,
@@ -144,6 +161,7 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 		Amount:             input.Amount,
 		Category:           input.Category,
 		Date:               input.Date,
+		Week:               week,
 		Notes:              input.Notes,
 		SourceImageURL:     input.SourceImageURL,
 		OCRConfidenceScore: input.OCRConfidenceScore,
@@ -183,4 +201,45 @@ func (s *FirestoreStore) Delete(ctx context.Context, userID, id string) error {
 		return fmt.Errorf("failed to delete transaction %s: %w", id, delErr)
 	}
 	return nil
+}
+
+// BulkDelete verifies ownership of every transaction ID and deletes all atomically using Firestore Batch Delete.
+func (s *FirestoreStore) BulkDelete(ctx context.Context, userID string, ids []string) (int, error) {
+	if s == nil || s.client == nil {
+		return 0, fmt.Errorf("firestore client is not initialized")
+	}
+
+	col := s.client.Collection("transactions")
+	docRefs := make([]*firestore.DocumentRef, 0, len(ids))
+	for _, id := range ids {
+		docRefs = append(docRefs, col.Doc(id))
+	}
+
+	snaps, err := s.client.GetAll(ctx, docRefs)
+	if err != nil {
+		return 0, fmt.Errorf("failed to load transactions for bulk delete: %w", err)
+	}
+
+	for _, snap := range snaps {
+		if !snap.Exists() {
+			return 0, ErrNotFound
+		}
+		var existing Transaction
+		if decodeErr := snap.DataTo(&existing); decodeErr != nil {
+			return 0, fmt.Errorf("failed to decode transaction %s: %w", snap.Ref.ID, decodeErr)
+		}
+		if existing.UserID != userID {
+			return 0, ErrForbidden
+		}
+	}
+
+	batch := s.client.Batch()
+	for _, ref := range docRefs {
+		batch.Delete(ref)
+	}
+	if _, commitErr := batch.Commit(ctx); commitErr != nil {
+		return 0, fmt.Errorf("failed to commit bulk delete batch: %w", commitErr)
+	}
+
+	return len(docRefs), nil
 }

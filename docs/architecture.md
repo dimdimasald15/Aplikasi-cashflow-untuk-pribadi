@@ -1,7 +1,7 @@
 # Panduan Arsitektur & Aturan Teknis: Aplikasi cashflow untuk pribadi
 
 ## Pilihan Teknologi (Tech Stack)
-- **Fullstack / Frontend**: Next.js (App Router) + Tailwind CSS
+- **Fullstack / Frontend**: Next.js (App Router) + Tailwind CSS + Recharts
 - **Backend API**: Go (`net/http` standard library, Go 1.22+ method routing)
 - **Database & Auth**: Firebase (Authentication, Firestore, Storage)
 - **Pola Arsitektur**: Decoupled Frontend (Next.js) + REST API Backend (Go) + Firebase
@@ -18,7 +18,29 @@
 - `DEBT_IN` (Hutang): Menambah **Saldo Kas**, namun **dipisah** dari **Total Income**.
 - `DEBT_OUT` (Piutang): Memotong **Saldo Kas**, namun **dipisah** dari **Total Expenses**.
 
+## Aturan Manajemen Kategori (`is_default`)
+- Baik kategori bawaan hasil seeding awal maupun kategori custom buatan user disimpan sebagai dokumen milik user (`user_id == uid`) di koleksi `categories`.
+- `is_default == true` (**On**): Kategori dalam mode aktif/dapat di-CRUD (boleh diubah nama, warna, tipe melalui `PUT /api/v1/categories/{id}` maupun dihapus melalui `DELETE /api/v1/categories/{id}`).
+- `is_default == false` (**Off**): Kategori terkunci (*locked*); tombol edit & hapus dinonaktifkan di frontend dan ditolak (`403 Forbidden`) oleh backend serta Firestore Security Rules.
+- Status `is_default` diubah secara eksplisit melalui endpoint `PATCH /api/v1/categories/{id}/toggle-default`.
+
+## Dashboard Analitik & Import/Export CSV (Fase 4)
+- Agregasi analitik tahunan/bulanan (Pivot Table, Rounded Line Graph 4 metrik, Donut Chart Expense, dan Smart Insights deterministik) dihitung secara konsisten di backend Go melalui `GET /api/v1/dashboard/analytics`.
+- Definisi akuntansi konsisten pada Pivot Table, Rounded Line Graph, dan Smart Insights:
+  - `Saldo Last Month`: mengambil `users.initial_balance` (default `0`) pada bulan pertama pencatatan, dan mengambil `Saldo` akhir bulan sebelumnya untuk bulan-bulan berikutnya (termasuk lintas tahun).
+  - `Net Income`: jumlah seluruh kategori `INCOME` pada bulan berjalan.
+  - `Total Income`: `Net Income + Saldo Last Month`.
+  - `Total Expenses`, `Total Investment`, `Total Debt In`, `Total Debt Out`: jumlah masing-masing kelompok kategori pada bulan berjalan.
+  - `Surplus / Defisit`: `Net Income - Total Expenses`.
+  - `Percentage Expense/Income`: `(Total Expenses / Net Income) * 100%` (aman terhadap pembagian nol saat `Net Income == 0`).
+  - `Arus Kas Bersih (Net Cash)`: `(Net Income + Total Debt In) - (Total Expenses + Total Investment + Total Debt Out)`.
+  - `Saldo`: `Saldo Last Month + Arus Kas Bersih`.
+- Export (`GET /api/v1/transactions/export`) dan Import (`POST /api/v1/transactions/import`) menggunakan urutan kolom CSV persis: `Timestamp,Month,Week,Category Cashflow,Nominal,Notes` (dengan label `Week` menggunakan format `Minggu ke-1`..`Minggu ke-5`).
+- Nilai `week` (`1–5`) dihitung otomatis dari tanggal saat create/import (`Math.ceil(dayOfMonth / 7)`) dan dapat disesuaikan manual saat edit transaksi.
+- Halaman Dashboard menggunakan lebar kontainer maksimal `max-w-[1376px]` dengan responsivitas penuh untuk mobile, tablet, dan desktop.
+- Saat import CSV, kategori yang belum dimiliki user otomatis dibuat sebagai dokumen baru milik user dengan `type: "EXPENSE"` dan `is_default: true`.
+
 ## Konvensi Rekayasa Perangkat Lunak
 1. **Keterbacaan**: Utamakan kode yang jelas dan memiliki kepemilikan layer yang tegas.
-2. **Keamanan Boundary**: Validasi semua input pengguna (termasuk tipe transaksi, kategori milik user, dan parameter SPK) di API boundary (server-side) dan Firestore Security Rules.
+2. **Keamanan Boundary**: Validasi semua input pengguna (termasuk tipe transaksi, kepemilikan & status `is_default` kategori, CSV schema, dan parameter SPK) di API boundary (server-side) dan Firestore Security Rules.
 3. **Konsistensi Gaya**: Ikuti pola penamaan file dan struktur folder yang sudah ada di codebase (`frontend/` dan `backend/`), serta patuhi standar Go stdlib di `.agents/skills/backend-go/SKILL.md`.

@@ -69,6 +69,7 @@ func (s *memoryStore) Create(_ context.Context, userID string, in CreateInput) (
 		Amount:             in.Amount,
 		Category:           in.Category,
 		Date:               in.Date,
+		Week:               in.Week,
 		Notes:              in.Notes,
 		SourceImageURL:     in.SourceImageURL,
 		OCRConfidenceScore: in.OCRConfidenceScore,
@@ -93,6 +94,7 @@ func (s *memoryStore) Update(_ context.Context, userID, id string, in CreateInpu
 	existing.Amount = in.Amount
 	existing.Category = in.Category
 	existing.Date = in.Date
+	existing.Week = in.Week
 	existing.Notes = in.Notes
 	existing.SourceImageURL = in.SourceImageURL
 	existing.OCRConfidenceScore = in.OCRConfidenceScore
@@ -115,11 +117,31 @@ func (s *memoryStore) Delete(_ context.Context, userID, id string) error {
 	return nil
 }
 
-type stubCategoryStore struct {
-	items []category.Category
+func (s *memoryStore) BulkDelete(_ context.Context, userID string, ids []string) (int, error) {
+	if s.err != nil {
+		return 0, s.err
+	}
+	for _, id := range ids {
+		existing, ok := s.items[id]
+		if !ok {
+			return 0, ErrNotFound
+		}
+		if existing.UserID != userID {
+			return 0, ErrForbidden
+		}
+	}
+	for _, id := range ids {
+		delete(s.items, id)
+	}
+	return len(ids), nil
 }
 
-func (s stubCategoryStore) ListForUser(_ context.Context, _ string, filterType category.TransactionType) ([]category.Category, error) {
+type stubCategoryStore struct {
+	items []category.Category
+	seq   int
+}
+
+func (s *stubCategoryStore) ListForUser(_ context.Context, _ string, filterType category.TransactionType) ([]category.Category, error) {
 	if filterType == "" {
 		return s.items, nil
 	}
@@ -132,16 +154,30 @@ func (s stubCategoryStore) ListForUser(_ context.Context, _ string, filterType c
 	return out, nil
 }
 
-func (s stubCategoryStore) Create(_ context.Context, _ string, _ category.CreateInput) (category.Category, error) {
+func (s *stubCategoryStore) Create(_ context.Context, userID string, in category.CreateInput) (category.Category, error) {
+	s.seq++
+	cat := category.Category{
+		ID:        "cat-auto-" + string(rune('0'+s.seq)),
+		UserID:    userID,
+		Name:      in.Name,
+		Type:      in.Type,
+		ColorCode: in.ColorCode,
+		IsDefault: true,
+	}
+	s.items = append(s.items, cat)
+	return cat, nil
+}
+
+func (s *stubCategoryStore) Update(_ context.Context, _, _ string, _ category.CreateInput) (category.Category, error) {
 	return category.Category{}, nil
 }
 
-func (s stubCategoryStore) Update(_ context.Context, _, _ string, _ category.CreateInput) (category.Category, error) {
-	return category.Category{}, nil
-}
-
-func (s stubCategoryStore) Delete(_ context.Context, _, _ string) error {
+func (s *stubCategoryStore) Delete(_ context.Context, _, _ string) error {
 	return nil
+}
+
+func (s *stubCategoryStore) ToggleDefault(_ context.Context, _, _ string, _ *bool) (category.Category, error) {
+	return category.Category{}, nil
 }
 
 func withUser(req *http.Request, uid string) *http.Request {
@@ -180,6 +216,25 @@ func TestValidateAndNormalize(t *testing.T) {
 		if got.Date != "2026-12-02" {
 			t.Fatalf("got date %q, want 2026-12-02", got.Date)
 		}
+		if got.Week != 1 {
+			t.Fatalf("got auto week %d, want 1", got.Week)
+		}
+	})
+
+	t.Run("week computation and validation boundaries", func(t *testing.T) {
+		if w := ComputeWeekOfMonth("2026-12-29"); w != 5 {
+			t.Fatalf("got week %d for day 29, want 5", w)
+		}
+		got, err := ValidateAndNormalize(CreateInput{
+			Type:     "EXPENSE",
+			Amount:   5000,
+			Category: "Bensin",
+			Date:     "2026-12-15",
+			Week:     4, // manual override
+		}, allowed)
+		if err != nil || got.Week != 4 {
+			t.Fatalf("expected manual week 4, got %+v err=%v", got, err)
+		}
 	})
 
 	invalidCases := []struct {
@@ -193,6 +248,8 @@ func TestValidateAndNormalize(t *testing.T) {
 		{name: "negative amount", in: CreateInput{Type: "EXPENSE", Amount: -100, Category: "Makan/minum", Date: "2026-12-02"}},
 		{name: "empty category", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "", Date: "2026-12-02"}},
 		{name: "invalid date", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "Makan/minum", Date: "02-12-2026"}},
+		{name: "invalid week > 5", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "Makan/minum", Date: "2026-12-02", Week: 6}},
+		{name: "invalid week < 0", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "Makan/minum", Date: "2026-12-02", Week: -1}},
 		{name: "invalid image url scheme", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "Makan/minum", Date: "2026-12-02", SourceImageURL: "javascript:alert(1)"}},
 		{name: "notes too long", in: CreateInput{Type: "EXPENSE", Amount: 1000, Category: "Makan/minum", Date: "2026-12-02", Notes: strings.Repeat("a", 501)}},
 	}
@@ -209,7 +266,7 @@ func TestValidateAndNormalize(t *testing.T) {
 }
 
 func TestHandlerCRUD(t *testing.T) {
-	catStore := stubCategoryStore{items: category.DefaultCategories}
+	catStore := &stubCategoryStore{items: append([]category.Category(nil), category.DefaultCategories...)}
 
 	t.Run("create rejects invalid JSON and unknown fields with 400", func(t *testing.T) {
 		h := NewHandler(newMemoryStore(), catStore)
@@ -297,6 +354,53 @@ func TestHandlerCRUD(t *testing.T) {
 		mux.ServeHTTP(recDel, reqDel)
 		if recDel.Code != http.StatusOK {
 			t.Fatalf("got %d, want 200", recDel.Code)
+		}
+	})
+
+	t.Run("bulk delete validates ids, enforces ownership atomically, and deletes batch", func(t *testing.T) {
+		store := newMemoryStore(
+			Transaction{ID: "tx-1", UserID: "u1", Type: category.TypeExpense, Amount: 10000, Category: "Makan/minum", Date: "2026-12-01"},
+			Transaction{ID: "tx-2", UserID: "u1", Type: category.TypeExpense, Amount: 20000, Category: "Bensin", Date: "2026-12-08"},
+			Transaction{ID: "tx-3", UserID: "u2", Type: category.TypeExpense, Amount: 30000, Category: "Bensin", Date: "2026-12-09"},
+		)
+		h := NewHandler(store, catStore)
+
+		// Empty ids -> 400
+		recEmpty := httptest.NewRecorder()
+		h.BulkDelete(recEmpty, withUser(httptest.NewRequest(http.MethodPost, "/api/v1/transactions/bulk-delete", bytes.NewBufferString(`{"ids":[]}`)), "u1"))
+		if recEmpty.Code != http.StatusBadRequest {
+			t.Fatalf("got %d, want 400", recEmpty.Code)
+		}
+
+		// Includes another user's id -> 403 and tx-1 must remain untouched
+		recForbidden := httptest.NewRecorder()
+		h.BulkDelete(recForbidden, withUser(httptest.NewRequest(http.MethodPost, "/api/v1/transactions/bulk-delete", bytes.NewBufferString(`{"ids":["tx-1","tx-3"]}`)), "u1"))
+		if recForbidden.Code != http.StatusForbidden {
+			t.Fatalf("got %d, want 403", recForbidden.Code)
+		}
+		if _, exists := store.items["tx-1"]; !exists {
+			t.Fatal("expected tx-1 to remain intact when bulk delete fails ownership check")
+		}
+
+		// Missing id -> 404
+		recMissing := httptest.NewRecorder()
+		h.BulkDelete(recMissing, withUser(httptest.NewRequest(http.MethodPost, "/api/v1/transactions/bulk-delete", bytes.NewBufferString(`{"ids":["tx-1","missing"]}`)), "u1"))
+		if recMissing.Code != http.StatusNotFound {
+			t.Fatalf("got %d, want 404", recMissing.Code)
+		}
+
+		// Valid own ids (with duplicate) -> 200 and deletes 2
+		recOK := httptest.NewRecorder()
+		h.BulkDelete(recOK, withUser(httptest.NewRequest(http.MethodPost, "/api/v1/transactions/bulk-delete", bytes.NewBufferString(`{"ids":["tx-1","tx-2","tx-1"]}`)), "u1"))
+		if recOK.Code != http.StatusOK {
+			t.Fatalf("got %d, want 200 (%s)", recOK.Code, recOK.Body.String())
+		}
+		var resp bulkDeleteResponse
+		if err := json.NewDecoder(recOK.Body).Decode(&resp); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		if resp.DeletedCount != 2 || len(store.items) != 1 {
+			t.Fatalf("unexpected bulk delete result: resp=%+v remaining=%d", resp, len(store.items))
 		}
 	})
 }
