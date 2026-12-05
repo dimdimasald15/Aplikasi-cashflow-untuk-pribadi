@@ -11,7 +11,7 @@ flowchart TD
   transaction["Manajemen Transaksi & Import/Export CSV"]:::module
   spk["SPK Barang Tersier"]:::module
   dashboard["Dashboard Visualisasi (Pivot, Line, Donut, Insights)"]:::module
-  receipt["Scan Struk (Interface & AI)"]:::module
+  receipt["OCR Scan Struk (Gemini Flash Vision)"]:::module
   user["users"]:::entity
   categories["categories"]:::entity
   cashflow["transactions"]:::entity
@@ -28,7 +28,8 @@ flowchart TD
   spk -->|mengevaluasi| cashflow
   dashboard -->|mengagregasi| cashflow
   dashboard -->|mengelompokkan warna & tipe| categories
-  receipt -->|menghasilkan draft| transaction
+  receipt -->|cocokkan kategori| categories
+  receipt -->|menghasilkan draft JSON| transaction
   app -->|terhubung ke| firebase
   user -->|memiliki| cashflow
   user -->|memiliki| categories
@@ -46,7 +47,7 @@ flowchart TD
 - **Manajemen Transaksi & Import/Export CSV** (Modul — header CSV `Timestamp,Month,Week,Category Cashflow,Nominal,Notes`)
 - **SPK Barang Tersier** (Modul)
 - **Dashboard Visualisasi** (Modul — Pivot Table Jan–Des, Rounded Line Graph Recharts, Monthly Expense Donut Chart, Smart Insights deterministik)
-- **Scan Struk (Interface & AI)** (Modul — Fase Lanjutan)
+- **OCR Scan Struk (Gemini Flash Vision)** (Modul — `POST /api/v1/ocr/receipt` untuk ekstraksi struk ke draft transaksi tanpa langsung menyimpan ke Firestore)
 - **users** (Basis Data / Entitas)
 - **categories** (Basis Data / Entitas — semua dokumen memiliki `user_id` dan `is_default`)
 - **transactions** (Basis Data / Entitas)

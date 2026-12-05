@@ -239,3 +239,18 @@ export interface CsvImportResponse {
   skipped_count: number;
   errors: string[];
 }
+
+export interface OcrRawItem {
+  name: string;
+  price: number;
+}
+
+export interface OcrReceiptResponse {
+  nominal: number;
+  timestamp: string;
+  suggested_category_id: string;
+  suggested_category_name: string;
+  suggested_type: TransactionType;
+  notes: string;
+  raw_items: OcrRawItem[];
+}

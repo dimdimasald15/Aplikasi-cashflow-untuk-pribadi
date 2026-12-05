@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
 import { TransactionForm } from "@/components/TransactionForm";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -13,6 +14,7 @@ import {
   TRANSACTION_TYPE_MAP,
   type BulkDeleteResponse,
   type Category,
+  type OcrReceiptResponse,
   type Transaction,
   type TransactionPayload,
   type TransactionType,
@@ -38,6 +40,8 @@ export default function TransactionsPage() {
 
   const [formOpen, setFormOpen] = useState<boolean>(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [scannerOpen, setScannerOpen] = useState<boolean>(false);
+  const [ocrDraft, setOcrDraft] = useState<OcrReceiptResponse | null>(null);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
@@ -187,6 +191,7 @@ export default function TransactionsPage() {
     }
     setFormOpen(false);
     setEditingTx(null);
+    setOcrDraft(null);
     await loadTransactions();
   }
 
@@ -270,7 +275,36 @@ export default function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setScannerOpen(true);
+                }}
+                disabled={categories.length === 0}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <svg
+                  className="h-4 w-4 text-blue-600"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+                Scan Struk (OCR)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setEditingTx(null);
+                  setOcrDraft(null);
                   setFormOpen(true);
                 }}
                 disabled={categories.length === 0}
@@ -704,15 +738,34 @@ export default function TransactionsPage() {
           </div>
         )}
 
+        {scannerOpen && (
+          <ReceiptScannerModal
+            onScanned={(result) => {
+              setEditingTx(null);
+              setOcrDraft(result);
+              setScannerOpen(false);
+              setFormOpen(true);
+            }}
+            onClose={() => setScannerOpen(false)}
+          />
+        )}
+
         {formOpen && (
           <TransactionForm
-            key={editingTx?.id ?? "new"}
+            key={
+              editingTx?.id ??
+              (ocrDraft
+                ? `ocr-${ocrDraft.timestamp}-${ocrDraft.nominal}-${ocrDraft.suggested_category_id}`
+                : "new")
+            }
             categories={categories}
             initialData={editingTx}
+            ocrDraft={ocrDraft}
             onSubmit={handleSave}
             onCancel={() => {
               setFormOpen(false);
               setEditingTx(null);
+              setOcrDraft(null);
             }}
           />
         )}

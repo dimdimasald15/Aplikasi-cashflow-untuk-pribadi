@@ -13,6 +13,7 @@ import (
 	"cashflow-backend/internal/firebase"
 	"cashflow-backend/internal/httpx"
 	"cashflow-backend/internal/middleware"
+	"cashflow-backend/internal/ocr"
 	"cashflow-backend/internal/transaction"
 	"cashflow-backend/internal/user"
 
@@ -64,6 +65,8 @@ func main() {
 	txHandler := transaction.NewHandler(txStore, categoryStore)
 	decisionHandler := decision.NewHandler(txStore, userStore)
 	dashboardHandler := dashboard.NewHandler(txStore, categoryStore, userStore)
+	ocrAnalyzer := ocr.NewGeminiAnalyzer(os.Getenv("GEMINI_API_KEY"), getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+	ocrHandler := ocr.NewHandler(categoryStore, ocrAnalyzer)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
@@ -106,6 +109,7 @@ func main() {
 	mux.Handle("DELETE /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Delete)))
 	mux.Handle("POST /api/v1/decision/evaluate", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(decisionHandler.Evaluate)))
 	mux.Handle("GET /api/v1/dashboard/analytics", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(dashboardHandler.Analytics)))
+	mux.Handle("POST /api/v1/ocr/receipt", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(ocrHandler.ScanReceipt)))
 
 	addr := ":" + port
 	log.Printf("starting cashflow backend on %s", addr)

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { computeWeekOfMonth, todayDateInput } from "@/lib/format";
+import { computeWeekOfMonth, formatIDR, todayDateInput } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
   type Category,
+  type OcrReceiptResponse,
   type Transaction,
   type TransactionPayload,
   type TransactionType,
@@ -14,18 +15,37 @@ import {
 interface TransactionFormProps {
   categories: Category[];
   initialData?: Transaction | null;
+  ocrDraft?: OcrReceiptResponse | null;
   onSubmit: (payload: TransactionPayload) => Promise<void>;
   onCancel: () => void;
+}
+
+function extractDateInputFromISO(rawTimestamp?: string): string {
+  if (!rawTimestamp) return todayDateInput();
+  const trimmed = rawTimestamp.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    return trimmed.slice(0, 10);
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, "0");
+    const d = String(parsed.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return todayDateInput();
 }
 
 export function TransactionForm({
   categories,
   initialData,
+  ocrDraft,
   onSubmit,
   onCancel,
 }: TransactionFormProps) {
   const isEditing = Boolean(initialData);
-  const initialType: TransactionType = initialData?.type ?? "EXPENSE";
+  const initialType: TransactionType =
+    initialData?.type ?? ocrDraft?.suggested_type ?? "EXPENSE";
   const [txType, setTxType] = useState<TransactionType>(initialType);
 
   const filteredCategories = useMemo(
@@ -41,15 +61,33 @@ export function TransactionForm({
       );
       return exactOrCaseMatch ? exactOrCaseMatch.name : initialData.category;
     }
+    if (ocrDraft) {
+      const byId = matching.find((c) => c.id === ocrDraft.suggested_category_id);
+      if (byId) return byId.name;
+      if (ocrDraft.suggested_category_name) {
+        const byName = matching.find(
+          (c) =>
+            c.name.toLowerCase() ===
+            ocrDraft.suggested_category_name.trim().toLowerCase()
+        );
+        if (byName) return byName.name;
+      }
+    }
     return matching[0]?.name ?? "";
-  }, [categories, initialData, initialType]);
+  }, [categories, initialData, initialType, ocrDraft]);
 
   const normalizedInitialDate = initialData?.date
     ? initialData.date.slice(0, 10)
-    : todayDateInput();
+    : ocrDraft
+      ? extractDateInputFromISO(ocrDraft.timestamp)
+      : todayDateInput();
 
   const [amount, setAmount] = useState<string>(
-    initialData ? String(initialData.amount) : ""
+    initialData
+      ? String(initialData.amount)
+      : ocrDraft && ocrDraft.nominal > 0
+        ? String(ocrDraft.nominal)
+        : ""
   );
   const [category, setCategory] = useState<string>(resolvedInitialCategory);
   const [date, setDate] = useState<string>(normalizedInitialDate);
@@ -58,9 +96,11 @@ export function TransactionForm({
       ? initialData.week >= 1 && initialData.week <= 5
         ? initialData.week
         : computeWeekOfMonth(normalizedInitialDate)
-      : computeWeekOfMonth(todayDateInput())
+      : computeWeekOfMonth(normalizedInitialDate)
   );
-  const [notes, setNotes] = useState<string>(initialData?.notes ?? "");
+  const [notes, setNotes] = useState<string>(
+    initialData?.notes ?? ocrDraft?.notes ?? ""
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -139,6 +179,39 @@ export function TransactionForm({
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
+          </div>
+        )}
+
+        {ocrDraft && !isEditing && (
+          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-slate-700">
+            <p className="font-semibold text-blue-900">
+              Data diisi otomatis dari hasil Scan Struk (OCR)
+            </p>
+            <p className="mt-0.5 text-blue-800/80">
+              Silakan tinjau atau ubah nilai sebelum menekan Simpan Transaksi.
+            </p>
+            {ocrDraft.raw_items.length > 0 && (
+              <div className="mt-2 max-h-28 overflow-y-auto rounded-lg border border-blue-100 bg-white/90 px-2.5 py-2">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Item Terbaca ({ocrDraft.raw_items.length})
+                </p>
+                <ul className="space-y-1">
+                  {ocrDraft.raw_items.map((item, idx) => (
+                    <li
+                      key={`${item.name}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <span className="truncate text-slate-700">
+                        {item.name || "Item"}
+                      </span>
+                      <span className="shrink-0 font-medium text-slate-900">
+                        {formatIDR(item.price)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
 

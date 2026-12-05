@@ -7,7 +7,7 @@
 - **Pola Arsitektur**: Decoupled Frontend (Next.js) + REST API Backend (Go) + Firebase
 
 ## Keputusan Spesifikasi & Pertanyaan Terjawab
-- **q1**: OCR struk (diawali interface + Mock Service di Go, lalu 1 provider AI multimodal)
+- **q1**: OCR struk terstruktur menggunakan layanan multimodal tunggal (Gemini Flash Vision API default `gemini-3.5-flash-lite` via `GEMINI_API_KEY`, dipanggil di backend Go dengan `r.Context()` dan interface `ReceiptAnalyzer` untuk testability)
 - **q2**: Diputuskan otomatis oleh rekomendasi AI + SPK Barang Tersier berbasis aturan & skor berbobot
 - **q3**: Multi-platform (responsif desktop & mobile)
 
@@ -39,6 +39,11 @@
 - Nilai `week` (`1–5`) dihitung otomatis dari tanggal saat create/import (`Math.ceil(dayOfMonth / 7)`) dan dapat disesuaikan manual saat edit transaksi.
 - Halaman Dashboard menggunakan lebar kontainer maksimal `max-w-[1376px]` dengan responsivitas penuh untuk mobile, tablet, dan desktop.
 - Saat import CSV, kategori yang belum dimiliki user otomatis dibuat sebagai dokumen baru milik user dengan `type: "EXPENSE"` dan `is_default: true`.
+
+## OCR Scan Struk Belanja (Fase 5)
+- Endpoint `POST /api/v1/ocr/receipt` memvalidasi file upload `multipart/form-data` (field `receipt`, maksimal `2 MB`, hanya format gambar `image/jpeg`, `image/png`, dan `image/webp` berdasarkan ekstensi/header MIME serta *magic bytes* via `http.DetectContentType`) di API boundary sebelum meneruskan bytes gambar ke Gemini Flash Vision API (`gemini-3.5-flash-lite`).
+- Backend Go mengambil daftar kategori milik user (`category.Store.ListForUser`) sebagai konteks agar AI memilih `suggested_category_id` dan `suggested_type` yang valid untuk user tersebut, tanpa langsung menulis ke Firestore.
+- Di Frontend (`/transactions`, `ReceiptScannerModal.tsx`), file dibatasi `accept="image/jpeg,image/png,image/webp"` dan otomatis di-resize/kompresi menggunakan HTML5 `<canvas>` (dimensi terpanjang maksimal `1600px`, output `image/jpeg` kualitas `0.85`) sebelum dikirim ke API agar tetap di bawah `2 MB`; hasil JSON OCR mengisi form draft `TransactionForm` agar user selalu melakukan review/edit sebelum memanggil `POST /api/v1/transactions`.
 
 ## Konvensi Rekayasa Perangkat Lunak
 1. **Keterbacaan**: Utamakan kode yang jelas dan memiliki kepemilikan layer yang tegas.

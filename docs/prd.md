@@ -50,7 +50,17 @@ Individu urban dengan frekuensi belanja tinggi yang membutuhkan visibilitas cash
     *   **Rounded Line Graph (Recharts)**: Grafik garis melengkung (`type="monotone"`) per bulan sepanjang tahun terpilih yang menampilkan 4 metrik konsisten: `Total Income` (`Net Income + Saldo Last Month`), `Net Income` (jumlah `INCOME` bulan berjalan), `Total Expenses`, dan `Surplus/Defisit` (`Net Income - Total Expenses`).
     *   **Percentage Expenses per Month**: Donut Chart interaktif (Recharts) dengan filter pemilih bulan & tahun yang menampilkan persentase proporsi dan nominal setiap kategori pada kelompok `EXPENSE`.
     *   **Smart Insights (Kesimpulan Data Otomatis)**: Panel ringkasan deterministik yang otomatis menampilkan kategori pengeluaran terbesar bulan berjalan, persentase kenaikan/penurunan pengeluaran dibanding bulan sebelumnya, dan rasio tabungan/investasi `((Net Income - Total Expenses) / Net Income)` beserta ringkasan `Surplus/Defisit` yang konsisten.
-*   **OCR & AI Classifier (Fase Lanjutan)**: Upload gambar struk dan ekstraksi otomatis ke objek transaksi terstruktur (diawali arsitektur interface + Mock di Go, lalu integrasi layanan AI multimodal tunggal di fase akhir).
+*   **OCR Scan Struk Belanja (`POST /api/v1/ocr/receipt`)**:
+    *   Menerima upload gambar struk (`multipart/form-data` field `receipt`, hanya mengizinkan format `JPG/JPEG` (`image/jpeg`), `PNG` (`image/png`), dan `WebP` (`image/webp`) dengan validasi ekstensi/MIME di frontend + *magic-bytes* `http.DetectContentType` di backend Go, serta batas ukuran maksimal `2 MB`).
+    *   Di frontend (`ReceiptScannerModal.tsx`), gambar beresolusi tinggi (termasuk foto kamera HP) otomatis dikompresi/di-resize via HTML5 `<canvas>` (dimensi terpanjang maksimal `1600px`, output JPEG kualitas `0.85`) sebelum dikirim ke API agar mulus di bawah `2 MB`.
+    *   Mengambil daftar kategori milik user dari Firestore sebagai konteks pencocokan.
+    *   Memanggil **Gemini Flash Vision API** (`GEMINI_API_KEY`) dengan response JSON terstruktur untuk mengekstrak:
+        *   `nominal`: angka float total akhir pembayaran pada struk.
+        *   `timestamp`: format ISO 8601 dari tanggal di struk (atau waktu saat ini jika tidak tertera).
+        *   `suggested_category_id` & `suggested_type`: dicocokkan dengan kategori milik user yang paling relevan.
+        *   `notes`: format `[Nama Toko/Merchant] - [Ringkasan Item Utama]`.
+        *   `raw_items`: array item & harga yang terbaca (`[{name, price}]`) untuk preview.
+    *   Mengembalikan hasil ekstraksi sebagai JSON **tanpa langsung menyimpannya ke database**; di halaman `/transactions`, tombol **Scan Struk (OCR)** membuka modal upload (drag-and-drop, file picker `accept="image/jpeg,image/png,image/webp"`, kamera `accept="image/jpeg,image/png,image/webp" capture="environment"`, preview gambar, auto-compress `<canvas>`, loading state), lalu mengisi otomatis Form Tambah Transaksi (Nominal, Tanggal, Tipe & Kategori, Catatan, Week otomatis) untuk ditinjau/diedit user sebelum disimpan.
 
 ## 4. Relasi Fitur
 Auth Module —mengautentikasi→ User Entity  
@@ -70,7 +80,7 @@ OCR/AI Service —menormalisasi gambar struk→ Transaction Entity
 *   **Frontend**: Next.js (App Router) + Tailwind CSS + Recharts.
 *   **Backend API**: Go (`net/http` stdlib, Go 1.22+ method routing).
 *   **Database & Auth**: Firebase Authentication, Firebase Firestore (NoSQL), & Firebase Storage (untuk gambar struk).
-*   **Integrasi AI Lanjutan**: Satu layanan AI multimodal (Gemini API atau OpenAI Vision) untuk parsing struk.
+*   **Integrasi AI Multimodal**: Gemini Flash Vision API (`GEMINI_API_KEY`) untuk ekstraksi OCR struk terstruktur & klasifikasi kategori.
 *   **Deployment**: Vercel (Frontend) & Go backend service.
 
 ## 7. List Tugas
@@ -80,5 +90,5 @@ OCR/AI Service —menormalisasi gambar struk→ Transaction Entity
 4.  Upgrade sistem ke 5 Tipe Klasifikasi Transaksi (`INCOME`, `EXPENSE`, `INVESTMENT`, `DEBT_IN`, `DEBT_OUT`) dan CRUD Custom Kategori per user.
 5.  Implementasi SPK Barang Tersier (`POST /api/v1/decision/evaluate`) di Go dan halaman kalkulator SPK di Frontend.
 6.  Pembaruan Manajemen Kategori (`is_default` per-user ownership, toggle On/Off, proteksi CRUD 403 saat locked) serta Fase 4 Dashboard Visualisasi Cashflow (Pivot Table, Rounded Line Graph, Donut Chart Expense, Smart Insights) dan Import/Export CSV.
-7.  Bangun arsitektur Scan Struk berbasis interface di Go (Mock Service) + UI upload & review.
-8.  Integrasi layanan AI multimodal sungguhan dan uji coba end-to-end flow.
+7.  Implementasi Fitur OCR Scan Struk Belanja (`POST /api/v1/ocr/receipt` dengan Gemini Flash Vision API + konteks kategori user di Go) serta modal upload & auto-fill Form Tambah Transaksi di `/transactions`.
+8.  Uji coba end-to-end flow: Upload Struk -> Gemini Vision OCR -> Review & Edit Draft di Form Transaksi -> Simpan -> Verifikasi Pivot Table & Dashboard.
