@@ -10,7 +10,6 @@ import (
 	"log"
 	"net/http"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -18,10 +17,10 @@ import (
 	"cashflow-backend/internal/httpx"
 	"cashflow-backend/internal/middleware"
 
-	"cloud.google.com/go/firestore"
-	"google.golang.org/api/iterator"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // TransactionType defines the 5 cashflow classification types.
@@ -76,13 +75,13 @@ func ParseTransactionType(raw string) (TransactionType, bool) {
 // When IsDefault is true, the category is active and can be edited/deleted.
 // When IsDefault is false, the category is locked and CRUD edits/deletes are rejected.
 type Category struct {
-	ID        string          `json:"id" firestore:"id"`
-	UserID    string          `json:"user_id" firestore:"user_id"`
-	Name      string          `json:"name" firestore:"name"`
-	Type      TransactionType `json:"type" firestore:"type"`
-	ColorCode string          `json:"color_code" firestore:"color_code"`
-	IsDefault bool            `json:"is_default" firestore:"is_default"`
-	CreatedAt time.Time       `json:"created_at,omitempty" firestore:"created_at,omitempty"`
+	ID        string          `json:"id"`
+	UserID    string          `json:"user_id"`
+	Name      string          `json:"name"`
+	Type      TransactionType `json:"type"`
+	ColorCode string          `json:"color_code"`
+	IsDefault bool            `json:"is_default"`
+	CreatedAt time.Time       `json:"created_at,omitempty"`
 }
 
 // CreateInput holds validated fields for creating or updating a category.
@@ -156,189 +155,189 @@ type Store interface {
 	ToggleDefault(ctx context.Context, userID, id string, desired *bool) (Category, error)
 }
 
-// FirestoreStore implements Store against Cloud Firestore.
-type FirestoreStore struct {
-	client      *firestore.Client
+// PostgresStore implements Store against PostgreSQL via pgxpool.
+type PostgresStore struct {
+	pool        *pgxpool.Pool
 	seededUsers sync.Map
 }
 
-// NewFirestoreStore constructs a Firestore-backed category store.
-func NewFirestoreStore(client *firestore.Client) *FirestoreStore {
-	return &FirestoreStore{client: client}
+// NewPostgresStore constructs a PostgreSQL-backed category store.
+func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
+	return &PostgresStore{pool: pool}
 }
 
 // ListForUser seeds initial DefaultCategories for the user on first access and returns all user-owned categories.
-func (s *FirestoreStore) ListForUser(ctx context.Context, userID string, filterType TransactionType) ([]Category, error) {
-	if s == nil || s.client == nil {
-		return nil, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) ListForUser(ctx context.Context, userID string, filterType TransactionType) ([]Category, error) {
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	col := s.client.Collection("categories")
-	userCats, err := s.fetchUserCategories(ctx, col, userID)
-	if err != nil {
+	if err := s.ensureSeeded(ctx, userID); err != nil {
 		return nil, err
 	}
 
-	// Check whether initial default categories have already been seeded for this user.
-	// Skip extra user document read once confirmed seeded in memory for this server process.
-	_, alreadySeeded := s.seededUsers.Load(userID)
-	var userDocRef *firestore.DocumentRef
-	userDocExists := false
-	if !alreadySeeded {
-		userDocRef = s.client.Collection("users").Doc(userID)
-		userSnap, userErr := userDocRef.Get(ctx)
-		if userErr == nil {
-			userDocExists = true
-			if val, fieldErr := userSnap.DataAt("categories_seeded"); fieldErr == nil {
-				if seeded, ok := val.(bool); ok && seeded {
-					alreadySeeded = true
-					s.seededUsers.Store(userID, true)
-				}
-			}
-		} else if status.Code(userErr) != codes.NotFound {
-			return nil, fmt.Errorf("failed to check user seeding flag for %s: %w", userID, userErr)
-		}
+	query := `
+		SELECT id, user_id, name, type, color_code, is_default, created_at
+		FROM categories
+		WHERE user_id = $1
+	`
+	args := []any{userID}
+	if filterType != "" {
+		query += ` AND type = $2`
+		args = append(args, string(filterType))
 	}
+	query += ` ORDER BY type ASC, is_default DESC, name ASC`
 
-	if !alreadySeeded {
-		existingKeys := make(map[string]struct{}, len(userCats))
-		for _, c := range userCats {
-			existingKeys[categoryKey(c.Type, c.Name)] = struct{}{}
-		}
-
-		now := time.Now().UTC()
-		for _, def := range DefaultCategories {
-			if _, exists := existingKeys[categoryKey(def.Type, def.Name)]; exists {
-				continue
-			}
-			docID := userID + "_" + def.ID
-			cat := Category{
-				ID:        docID,
-				UserID:    userID,
-				Name:      def.Name,
-				Type:      def.Type,
-				ColorCode: def.ColorCode,
-				IsDefault: true,
-				CreatedAt: now,
-			}
-			if _, setErr := col.Doc(docID).Set(ctx, cat); setErr != nil {
-				return nil, fmt.Errorf("failed to seed category %s for user %s: %w", docID, userID, setErr)
-			}
-			userCats = append(userCats, cat)
-		}
-
-		if userDocExists && userDocRef != nil {
-			if _, updErr := userDocRef.Update(ctx, []firestore.Update{{Path: "categories_seeded", Value: true}}); updErr != nil {
-				return nil, fmt.Errorf("failed to mark categories_seeded for user %s: %w", userID, updErr)
-			}
-			s.seededUsers.Store(userID, true)
-		}
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list categories for user %s: %w", userID, err)
 	}
-
-	items := make([]Category, 0, len(userCats))
-	for _, c := range userCats {
-		if filterType == "" || c.Type == filterType {
-			items = append(items, c)
-		}
-	}
-
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].Type != items[j].Type {
-			return items[i].Type < items[j].Type
-		}
-		if items[i].IsDefault != items[j].IsDefault {
-			return items[i].IsDefault
-		}
-		return items[i].Name < items[j].Name
-	})
-
-	return items, nil
-}
-
-func (s *FirestoreStore) fetchUserCategories(ctx context.Context, col *firestore.CollectionRef, userID string) ([]Category, error) {
-	iter := col.Where("user_id", "==", userID).Documents(ctx)
-	defer iter.Stop()
+	defer rows.Close()
 
 	items := make([]Category, 0)
-	for {
-		snap, err := iter.Next()
-		if err == iterator.Done {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("failed to list categories for user %s: %w", userID, err)
-		}
+	for rows.Next() {
 		var c Category
-		if decodeErr := snap.DataTo(&c); decodeErr != nil {
-			return nil, fmt.Errorf("failed to decode category %s: %w", snap.Ref.ID, decodeErr)
+		var rawType string
+		if scanErr := rows.Scan(&c.ID, &c.UserID, &c.Name, &rawType, &c.ColorCode, &c.IsDefault, &c.CreatedAt); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan category row: %w", scanErr)
 		}
-		if c.ID == "" {
-			c.ID = snap.Ref.ID
-		}
+		c.Type = TransactionType(rawType)
 		if c.Type == "" {
 			c.Type = TypeExpense
 		}
 		items = append(items, c)
 	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return nil, fmt.Errorf("failed iterating categories for user %s: %w", userID, rowsErr)
+	}
+
 	return items, nil
 }
 
-func categoryKey(t TransactionType, name string) string {
-	return string(t) + "::" + strings.ToLower(strings.TrimSpace(name))
-}
-
-// Create inserts a new user-owned category with is_default=true (active/CRUD-able) after checking duplicates.
-func (s *FirestoreStore) Create(ctx context.Context, userID string, input CreateInput) (Category, error) {
-	if s == nil || s.client == nil {
-		return Category{}, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) ensureSeeded(ctx context.Context, userID string) error {
+	if _, ok := s.seededUsers.Load(userID); ok {
+		return nil
 	}
 
-	existing, err := s.ListForUser(ctx, userID, input.Type)
-	if err != nil {
-		return Category{}, err
+	var alreadySeeded bool
+	userExists := false
+	err := s.pool.QueryRow(ctx, `SELECT categories_seeded FROM users WHERE uid = $1`, userID).Scan(&alreadySeeded)
+	if err == nil {
+		userExists = true
+		if alreadySeeded {
+			s.seededUsers.Store(userID, true)
+			return nil
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("failed to check user seeding flag for %s: %w", userID, err)
 	}
-	for _, c := range existing {
-		if strings.EqualFold(c.Name, input.Name) {
-			return Category{}, ErrDuplicate
+
+	// If user row does not exist yet but categories already exist, avoid re-seeding deleted defaults.
+	if !userExists {
+		var count int
+		if cntErr := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM categories WHERE user_id = $1`, userID).Scan(&count); cntErr != nil {
+			return fmt.Errorf("failed to check existing categories for %s: %w", userID, cntErr)
+		}
+		if count > 0 {
+			s.seededUsers.Store(userID, true)
+			return nil
 		}
 	}
 
-	docRef := s.client.Collection("categories").NewDoc()
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to start seeding transaction for %s: %w", userID, err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	for _, def := range DefaultCategories {
+		docID := userID + "_" + def.ID
+		if _, insErr := tx.Exec(ctx, `
+			INSERT INTO categories (id, user_id, name, type, color_code, is_default)
+			VALUES ($1, $2, $3, $4, $5, TRUE)
+			ON CONFLICT (user_id, type, LOWER(name)) DO NOTHING
+		`, docID, userID, def.Name, string(def.Type), def.ColorCode); insErr != nil {
+			return fmt.Errorf("failed to seed category %s for user %s: %w", docID, userID, insErr)
+		}
+	}
+
+	if userExists {
+		if _, updErr := tx.Exec(ctx, `UPDATE users SET categories_seeded = TRUE WHERE uid = $1`, userID); updErr != nil {
+			return fmt.Errorf("failed to mark categories_seeded for user %s: %w", userID, updErr)
+		}
+	}
+
+	if commitErr := tx.Commit(ctx); commitErr != nil {
+		return fmt.Errorf("failed to commit category seeding for %s: %w", userID, commitErr)
+	}
+
+	if userExists {
+		s.seededUsers.Store(userID, true)
+	}
+	return nil
+}
+
+// Create inserts a new user-owned category with is_default=true (active/CRUD-able) after checking duplicates.
+func (s *PostgresStore) Create(ctx context.Context, userID string, input CreateInput) (Category, error) {
+	if s == nil || s.pool == nil {
+		return Category{}, fmt.Errorf("postgresql pool is not initialized")
+	}
+
+	if err := s.ensureSeeded(ctx, userID); err != nil {
+		return Category{}, err
+	}
+
 	cat := Category{
-		ID:        docRef.ID,
+		ID:        uuid.NewString(),
 		UserID:    userID,
 		Name:      input.Name,
 		Type:      input.Type,
 		ColorCode: input.ColorCode,
 		IsDefault: true,
-		CreatedAt: time.Now().UTC(),
 	}
 
-	if _, setErr := docRef.Set(ctx, cat); setErr != nil {
-		return Category{}, fmt.Errorf("failed to create category %s: %w", docRef.ID, setErr)
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO categories (id, user_id, name, type, color_code, is_default)
+		VALUES ($1, $2, $3, $4, $5, TRUE)
+		RETURNING created_at
+	`, cat.ID, cat.UserID, cat.Name, string(cat.Type), cat.ColorCode).Scan(&cat.CreatedAt)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return Category{}, ErrDuplicate
+		}
+		return Category{}, fmt.Errorf("failed to create category %s: %w", cat.ID, err)
 	}
 	return cat, nil
 }
 
-// Update modifies a category owned by userID only when is_default == true.
-func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input CreateInput) (Category, error) {
-	if s == nil || s.client == nil {
-		return Category{}, fmt.Errorf("firestore client is not initialized")
+// Update modifies a category owned by userID only when is_default == true,
+// atomically syncing matching transactions when name or type changes.
+func (s *PostgresStore) Update(ctx context.Context, userID, id string, input CreateInput) (Category, error) {
+	if s == nil || s.pool == nil {
+		return Category{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("categories").Doc(id)
-	snap, err := docRef.Get(ctx)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		return Category{}, fmt.Errorf("failed to begin update category tx %s: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var current Category
+	var rawType string
+	err = tx.QueryRow(ctx, `
+		SELECT id, user_id, name, type, color_code, is_default, created_at
+		FROM categories
+		WHERE id = $1
+		FOR UPDATE
+	`, id).Scan(&current.ID, &current.UserID, &current.Name, &rawType, &current.ColorCode, &current.IsDefault, &current.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return Category{}, ErrNotFound
 		}
 		return Category{}, fmt.Errorf("failed to load category %s: %w", id, err)
 	}
-
-	var current Category
-	if decodeErr := snap.DataTo(&current); decodeErr != nil {
-		return Category{}, fmt.Errorf("failed to decode category %s: %w", id, decodeErr)
-	}
+	current.Type = TransactionType(rawType)
 	if current.Type == "" {
 		current.Type = TypeExpense
 	}
@@ -347,16 +346,6 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 	}
 	if !current.IsDefault {
 		return Category{}, ErrLocked
-	}
-
-	existing, listErr := s.ListForUser(ctx, userID, input.Type)
-	if listErr != nil {
-		return Category{}, listErr
-	}
-	for _, c := range existing {
-		if c.ID != id && strings.EqualFold(c.Name, input.Name) {
-			return Category{}, ErrDuplicate
-		}
 	}
 
 	updated := Category{
@@ -369,35 +358,29 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 		CreatedAt: current.CreatedAt,
 	}
 
-	var refsToSync []*firestore.DocumentRef
+	if _, updErr := tx.Exec(ctx, `
+		UPDATE categories
+		SET name = $1, type = $2, color_code = $3
+		WHERE id = $4 AND user_id = $5
+	`, updated.Name, string(updated.Type), updated.ColorCode, id, userID); updErr != nil {
+		if isUniqueViolation(updErr) {
+			return Category{}, ErrDuplicate
+		}
+		return Category{}, fmt.Errorf("failed to update category %s: %w", id, updErr)
+	}
+
 	if current.Name != updated.Name || current.Type != updated.Type {
-		txIter := s.client.Collection("transactions").Where("user_id", "==", userID).Documents(ctx)
-		defer txIter.Stop()
-
-		for {
-			txSnap, iterErr := txIter.Next()
-			if iterErr == iterator.Done {
-				break
-			}
-			if iterErr != nil {
-				return Category{}, fmt.Errorf("failed to scan transactions for category sync %s: %w", id, iterErr)
-			}
-
-			var txData struct {
-				Type     TransactionType `firestore:"type"`
-				Category string          `firestore:"category"`
-			}
-			if decErr := txSnap.DataTo(&txData); decErr != nil {
-				return Category{}, fmt.Errorf("failed to decode transaction %s during category sync: %w", txSnap.Ref.ID, decErr)
-			}
-			if ShouldSyncTransactionCategory(current, updated, txData.Type, txData.Category) {
-				refsToSync = append(refsToSync, txSnap.Ref)
-			}
+		if _, syncErr := tx.Exec(ctx, `
+			UPDATE transactions
+			SET category = $1, type = $2
+			WHERE user_id = $3 AND type = $4 AND LOWER(TRIM(category)) = LOWER(TRIM($5))
+		`, updated.Name, string(updated.Type), userID, string(current.Type), current.Name); syncErr != nil {
+			return Category{}, fmt.Errorf("failed to sync transactions for category %s: %w", id, syncErr)
 		}
 	}
 
-	if err := s.commitCategoryAndSyncedTransactions(ctx, docRef, updated, refsToSync); err != nil {
-		return Category{}, err
+	if commitErr := tx.Commit(ctx); commitErr != nil {
+		return Category{}, fmt.Errorf("failed to commit category update %s: %w", id, commitErr)
 	}
 	return updated, nil
 }
@@ -415,92 +398,58 @@ func ShouldSyncTransactionCategory(oldCat, newCat Category, txType TransactionTy
 		strings.EqualFold(strings.TrimSpace(txCategory), strings.TrimSpace(oldCat.Name))
 }
 
-func (s *FirestoreStore) commitCategoryAndSyncedTransactions(
-	ctx context.Context,
-	catRef *firestore.DocumentRef,
-	updated Category,
-	txRefs []*firestore.DocumentRef,
-) error {
-	const maxBatchOps = 500
-
-	batch := s.client.Batch()
-	batch.Set(catRef, updated)
-	ops := 1
-
-	txUpdates := []firestore.Update{
-		{Path: "category", Value: updated.Name},
-		{Path: "type", Value: string(updated.Type)},
-	}
-
-	for _, ref := range txRefs {
-		if ops >= maxBatchOps {
-			if _, err := batch.Commit(ctx); err != nil {
-				return fmt.Errorf("failed to commit category sync batch: %w", err)
-			}
-			batch = s.client.Batch()
-			ops = 0
-		}
-		batch.Update(ref, txUpdates)
-		ops++
-	}
-
-	if _, err := batch.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to update category %s: %w", updated.ID, err)
-	}
-	return nil
-}
-
 // Delete removes a category owned by userID only when is_default == true.
-func (s *FirestoreStore) Delete(ctx context.Context, userID, id string) error {
-	if s == nil || s.client == nil {
-		return fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) Delete(ctx context.Context, userID, id string) error {
+	if s == nil || s.pool == nil {
+		return fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("categories").Doc(id)
-	snap, err := docRef.Get(ctx)
+	var ownerID string
+	var isDefault bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT user_id, is_default
+		FROM categories
+		WHERE id = $1
+	`, id).Scan(&ownerID, &isDefault)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		return fmt.Errorf("failed to load category %s: %w", id, err)
 	}
-
-	var current Category
-	if decodeErr := snap.DataTo(&current); decodeErr != nil {
-		return fmt.Errorf("failed to decode category %s: %w", id, decodeErr)
-	}
-	if current.UserID != userID {
+	if ownerID != userID {
 		return ErrForbidden
 	}
-	if !current.IsDefault {
+	if !isDefault {
 		return ErrLocked
 	}
 
-	if _, delErr := docRef.Delete(ctx); delErr != nil {
+	if _, delErr := s.pool.Exec(ctx, `DELETE FROM categories WHERE id = $1 AND user_id = $2`, id, userID); delErr != nil {
 		return fmt.Errorf("failed to delete category %s: %w", id, delErr)
 	}
 	return nil
 }
 
 // ToggleDefault updates the is_default flag of a user-owned category.
-func (s *FirestoreStore) ToggleDefault(ctx context.Context, userID, id string, desired *bool) (Category, error) {
-	if s == nil || s.client == nil {
-		return Category{}, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) ToggleDefault(ctx context.Context, userID, id string, desired *bool) (Category, error) {
+	if s == nil || s.pool == nil {
+		return Category{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("categories").Doc(id)
-	snap, err := docRef.Get(ctx)
+	var current Category
+	var rawType string
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, user_id, name, type, color_code, is_default, created_at
+		FROM categories
+		WHERE id = $1
+	`, id).Scan(&current.ID, &current.UserID, &current.Name, &rawType, &current.ColorCode, &current.IsDefault, &current.CreatedAt)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return Category{}, ErrNotFound
 		}
 		return Category{}, fmt.Errorf("failed to load category %s: %w", id, err)
 	}
-
-	var current Category
-	if decodeErr := snap.DataTo(&current); decodeErr != nil {
-		return Category{}, fmt.Errorf("failed to decode category %s: %w", id, decodeErr)
-	}
+	current.Type = TransactionType(rawType)
 	if current.UserID != userID {
 		return Category{}, ErrForbidden
 	}
@@ -510,15 +459,21 @@ func (s *FirestoreStore) ToggleDefault(ctx context.Context, userID, id string, d
 		next = *desired
 	}
 
-	if _, updErr := docRef.Update(ctx, []firestore.Update{{Path: "is_default", Value: next}}); updErr != nil {
+	if _, updErr := s.pool.Exec(ctx, `
+		UPDATE categories
+		SET is_default = $1
+		WHERE id = $2 AND user_id = $3
+	`, next, id, userID); updErr != nil {
 		return Category{}, fmt.Errorf("failed to toggle category %s: %w", id, updErr)
 	}
 
-	if current.ID == "" {
-		current.ID = snap.Ref.ID
-	}
 	current.IsDefault = next
 	return current, nil
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 type listResponse struct {

@@ -10,6 +10,10 @@ interface ReceiptPreviewModalProps {
   onClose: () => void;
 }
 
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3;
+const ZOOM_STEP = 0.25;
+
 function extractBackendReceiptPath(rawUrl?: string): string | null {
   if (!rawUrl) return null;
   const trimmed = rawUrl.trim();
@@ -47,6 +51,8 @@ export function ReceiptPreviewModal({
   const [downloadName, setDownloadName] = useState<string>(
     buildSingleFilename(transaction)
   );
+  const [zoom, setZoom] = useState<number>(1);
+  const [rotation, setRotation] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
@@ -116,9 +122,33 @@ export function ReceiptPreviewModal({
     anchor.remove();
   }
 
+  function handleOpenInNewTab() {
+    if (!imageUrl) return;
+    window.open(imageUrl, "_blank", "noopener,noreferrer");
+  }
+
+  function handleZoomIn() {
+    setZoom((prev) => Math.min(MAX_ZOOM, Number((prev + ZOOM_STEP).toFixed(2))));
+  }
+
+  function handleZoomOut() {
+    setZoom((prev) => Math.max(MIN_ZOOM, Number((prev - ZOOM_STEP).toFixed(2))));
+  }
+
+  function handleRotateRight() {
+    setRotation((prev) => (prev + 90) % 360);
+  }
+
+  function handleResetTransform() {
+    setZoom(1);
+    setRotation(0);
+  }
+
+  const canActOnImage = !loading && !error && Boolean(imageUrl);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -147,7 +177,72 @@ export function ReceiptPreviewModal({
           </p>
         )}
 
-        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              disabled={!canActOnImage || zoom <= MIN_ZOOM}
+              title="Zoom Out"
+              aria-label="Zoom Out"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              −
+            </button>
+            <span className="min-w-[48px] text-center text-xs font-semibold text-slate-700">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              disabled={!canActOnImage || zoom >= MAX_ZOOM}
+              title="Zoom In"
+              aria-label="Zoom In"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={handleRotateRight}
+              disabled={!canActOnImage}
+              title="Putar 90 derajat"
+              className="ml-1 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              ↻ Rotate 90°
+            </button>
+            <button
+              type="button"
+              onClick={handleResetTransform}
+              disabled={!canActOnImage || (zoom === 1 && rotation === 0)}
+              title="Reset zoom dan rotasi"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Reset
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleOpenInNewTab}
+              disabled={!canActOnImage}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Buka di Tab Baru
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadSingle}
+              disabled={!canActOnImage}
+              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-auto rounded-2xl border border-slate-200 bg-slate-100 p-4">
           {loading ? (
             <div className="flex h-64 flex-col items-center justify-center gap-2 text-slate-500">
               <span className="h-7 w-7 animate-spin rounded-full border-4 border-slate-300 border-t-blue-600" />
@@ -156,16 +251,22 @@ export function ReceiptPreviewModal({
           ) : error ? (
             <div className="p-6 text-center text-sm text-red-700">{error}</div>
           ) : imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imageUrl}
-              alt={`Nota ${transaction.category} ${transaction.date}`}
-              className="mx-auto max-h-[55vh] w-auto object-contain"
-            />
+            <div className="flex min-h-[260px] items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageUrl}
+                alt={`Nota ${transaction.category} ${transaction.date}`}
+                style={{
+                  transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                  transformOrigin: "center center",
+                }}
+                className="max-h-[52vh] w-auto object-contain transition-transform duration-150"
+              />
+            </div>
           ) : null}
         </div>
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -175,8 +276,16 @@ export function ReceiptPreviewModal({
           </button>
           <button
             type="button"
+            onClick={handleOpenInNewTab}
+            disabled={!canActOnImage}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Buka di Tab Baru
+          </button>
+          <button
+            type="button"
             onClick={handleDownloadSingle}
-            disabled={loading || Boolean(error) || !imageUrl}
+            disabled={!canActOnImage}
             className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg

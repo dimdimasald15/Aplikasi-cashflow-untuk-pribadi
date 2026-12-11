@@ -14,21 +14,20 @@ import (
 	"cashflow-backend/internal/httpx"
 	"cashflow-backend/internal/middleware"
 
-	"cloud.google.com/go/firestore"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ErrNotFound indicates the user profile document does not exist in Firestore.
+// ErrNotFound indicates the user profile does not exist in PostgreSQL.
 var ErrNotFound = errors.New("user not found")
 
-// User represents a registered application user stored in Firestore.
+// User represents a registered application user stored in PostgreSQL.
 type User struct {
-	UID              string    `json:"uid" firestore:"uid"`
-	Email            string    `json:"email" firestore:"email"`
-	InitialBalance   float64   `json:"initial_balance" firestore:"initial_balance"`
-	CategoriesSeeded bool      `json:"categories_seeded,omitempty" firestore:"categories_seeded,omitempty"`
-	CreatedAt        time.Time `json:"created_at" firestore:"created_at"`
+	UID              string    `json:"uid"`
+	Email            string    `json:"email"`
+	InitialBalance   float64   `json:"initial_balance"`
+	CategoriesSeeded bool      `json:"categories_seeded,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 // Store persists and retrieves user profiles.
@@ -38,110 +37,101 @@ type Store interface {
 	UpdateInitialBalance(ctx context.Context, uid, email string, initialBalance float64) (User, error)
 }
 
-// FirestoreStore implements Store using Cloud Firestore.
-type FirestoreStore struct {
-	client *firestore.Client
+// PostgresStore implements Store using PostgreSQL via pgxpool.
+type PostgresStore struct {
+	pool *pgxpool.Pool
 }
 
-// NewFirestoreStore constructs a Firestore-backed user store.
-func NewFirestoreStore(client *firestore.Client) *FirestoreStore {
-	return &FirestoreStore{client: client}
+// NewPostgresStore constructs a PostgreSQL-backed user store.
+func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
+	return &PostgresStore{pool: pool}
 }
 
-// SyncUser creates the user document on first sign-in or updates email if needed.
-func (s *FirestoreStore) SyncUser(ctx context.Context, uid, email string) (User, bool, error) {
-	if s == nil || s.client == nil {
-		return User{}, false, fmt.Errorf("firestore client is not initialized")
+// SyncUser creates the user row on first sign-in or updates email if needed.
+func (s *PostgresStore) SyncUser(ctx context.Context, uid, email string) (User, bool, error) {
+	if s == nil || s.pool == nil {
+		return User{}, false, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("users").Doc(uid)
-	snap, err := docRef.Get(ctx)
+	var u User
+	var initBal int64
+	err := s.pool.QueryRow(ctx, `
+		SELECT uid, email, initial_balance, categories_seeded, created_at
+		FROM users
+		WHERE uid = $1
+	`, uid).Scan(&u.UID, &u.Email, &initBal, &u.CategoriesSeeded, &u.CreatedAt)
+
 	if err != nil {
-		if status.Code(err) != codes.NotFound {
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return User{}, false, fmt.Errorf("failed to fetch user %s: %w", uid, err)
 		}
 
-		newUser := User{
-			UID:            uid,
-			Email:          email,
-			InitialBalance: 0,
-			CreatedAt:      time.Now().UTC(),
+		err = s.pool.QueryRow(ctx, `
+			INSERT INTO users (uid, email, initial_balance, categories_seeded)
+			VALUES ($1, $2, 0, FALSE)
+			ON CONFLICT (uid) DO UPDATE SET email = EXCLUDED.email
+			RETURNING uid, email, initial_balance, categories_seeded, created_at
+		`, uid, email).Scan(&u.UID, &u.Email, &initBal, &u.CategoriesSeeded, &u.CreatedAt)
+		if err != nil {
+			return User{}, false, fmt.Errorf("failed to create user %s: %w", uid, err)
 		}
-		if _, setErr := docRef.Set(ctx, newUser); setErr != nil {
-			return User{}, false, fmt.Errorf("failed to create user %s: %w", uid, setErr)
-		}
-		return newUser, true, nil
+		u.InitialBalance = float64(initBal)
+		return u, true, nil
 	}
 
-	var existing User
-	if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-		return User{}, false, fmt.Errorf("failed to decode user %s: %w", uid, decodeErr)
-	}
-	if existing.Email != email {
-		if _, updErr := docRef.Update(ctx, []firestore.Update{{Path: "email", Value: email}}); updErr != nil {
+	u.InitialBalance = float64(initBal)
+	if u.Email != email {
+		if _, updErr := s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE uid = $1`, uid, email); updErr != nil {
 			return User{}, false, fmt.Errorf("failed to update user %s email: %w", uid, updErr)
 		}
-		existing.Email = email
+		u.Email = email
 	}
-	return existing, false, nil
+	return u, false, nil
 }
 
 // GetUser retrieves a user profile by UID.
-func (s *FirestoreStore) GetUser(ctx context.Context, uid string) (User, error) {
-	if s == nil || s.client == nil {
-		return User{}, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) GetUser(ctx context.Context, uid string) (User, error) {
+	if s == nil || s.pool == nil {
+		return User{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	snap, err := s.client.Collection("users").Doc(uid).Get(ctx)
+	var u User
+	var initBal int64
+	err := s.pool.QueryRow(ctx, `
+		SELECT uid, email, initial_balance, categories_seeded, created_at
+		FROM users
+		WHERE uid = $1
+	`, uid).Scan(&u.UID, &u.Email, &initBal, &u.CategoriesSeeded, &u.CreatedAt)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return User{}, ErrNotFound
 		}
 		return User{}, fmt.Errorf("failed to fetch user %s: %w", uid, err)
 	}
-
-	var existing User
-	if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-		return User{}, fmt.Errorf("failed to decode user %s: %w", uid, decodeErr)
-	}
-	return existing, nil
+	u.InitialBalance = float64(initBal)
+	return u, nil
 }
 
-// UpdateInitialBalance sets initial_balance on the user's profile (creating the doc if missing).
-func (s *FirestoreStore) UpdateInitialBalance(ctx context.Context, uid, email string, initialBalance float64) (User, error) {
-	if s == nil || s.client == nil {
-		return User{}, fmt.Errorf("firestore client is not initialized")
+// UpdateInitialBalance sets initial_balance on the user's profile (creating the row if missing).
+func (s *PostgresStore) UpdateInitialBalance(ctx context.Context, uid, email string, initialBalance float64) (User, error) {
+	if s == nil || s.pool == nil {
+		return User{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("users").Doc(uid)
-	snap, err := docRef.Get(ctx)
+	balInt := int64(math.Round(initialBalance))
+	var u User
+	var storedBal int64
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO users (uid, email, initial_balance, categories_seeded)
+		VALUES ($1, $2, $3, FALSE)
+		ON CONFLICT (uid) DO UPDATE SET initial_balance = EXCLUDED.initial_balance
+		RETURNING uid, email, initial_balance, categories_seeded, created_at
+	`, uid, email, balInt).Scan(&u.UID, &u.Email, &storedBal, &u.CategoriesSeeded, &u.CreatedAt)
 	if err != nil {
-		if status.Code(err) != codes.NotFound {
-			return User{}, fmt.Errorf("failed to fetch user %s: %w", uid, err)
-		}
-
-		newUser := User{
-			UID:            uid,
-			Email:          email,
-			InitialBalance: initialBalance,
-			CreatedAt:      time.Now().UTC(),
-		}
-		if _, setErr := docRef.Set(ctx, newUser); setErr != nil {
-			return User{}, fmt.Errorf("failed to create user %s with initial_balance: %w", uid, setErr)
-		}
-		return newUser, nil
+		return User{}, fmt.Errorf("failed to update initial_balance for user %s: %w", uid, err)
 	}
-
-	var existing User
-	if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-		return User{}, fmt.Errorf("failed to decode user %s: %w", uid, decodeErr)
-	}
-
-	if _, updErr := docRef.Update(ctx, []firestore.Update{{Path: "initial_balance", Value: initialBalance}}); updErr != nil {
-		return User{}, fmt.Errorf("failed to update initial_balance for user %s: %w", uid, updErr)
-	}
-	existing.InitialBalance = initialBalance
-	return existing, nil
+	u.InitialBalance = float64(storedBal)
+	return u, nil
 }
 
 type updateInitialBalanceRequest struct {
@@ -158,7 +148,7 @@ func NewHandler(store Store) *Handler {
 	return &Handler{store: store}
 }
 
-// Sync ensures the authenticated user exists in Firestore and returns their profile.
+// Sync ensures the authenticated user exists in PostgreSQL and returns their profile.
 func (h *Handler) Sync(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "user store is not configured")

@@ -132,25 +132,31 @@ type AnalyticsResponse struct {
 
 // Handler exposes Phase 4 dashboard analytics endpoints.
 type Handler struct {
-	txStore   transaction.Store
-	catStore  category.Store
-	userStore user.Store
-	now       func() time.Time
+	txStore        transaction.Store
+	catStore       category.Store
+	userStore      user.Store
+	analyticsStore AnalyticsStore
+	now            func() time.Time
 }
 
 // NewHandler creates a dashboard analytics HTTP handler.
-func NewHandler(txStore transaction.Store, catStore category.Store, userStore user.Store) *Handler {
+func NewHandler(txStore transaction.Store, catStore category.Store, userStore user.Store, analyticsStore ...AnalyticsStore) *Handler {
+	var aStore AnalyticsStore
+	if len(analyticsStore) > 0 {
+		aStore = analyticsStore[0]
+	}
 	return &Handler{
-		txStore:   txStore,
-		catStore:  catStore,
-		userStore: userStore,
-		now:       time.Now,
+		txStore:        txStore,
+		catStore:       catStore,
+		userStore:      userStore,
+		analyticsStore: aStore,
+		now:            time.Now,
 	}
 }
 
 // Analytics computes the Pivot Table, Rounded Line Series, Expense Donut, and Smart Insights.
 func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
-	if h.txStore == nil {
+	if h.txStore == nil && h.analyticsStore == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
 		return
 	}
@@ -182,13 +188,6 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 		selectedMonth = validatedMonth
 	}
 
-	txs, err := h.txStore.List(r.Context(), authUser.UID, transaction.ListFilter{})
-	if err != nil {
-		log.Printf("dashboard analytics load transactions error (%s): %v", authUser.UID, err)
-		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to load transactions")
-		return
-	}
-
 	var cats []category.Category
 	if h.catStore != nil {
 		loadedCats, catErr := h.catStore.ListForUser(r.Context(), authUser.UID, "")
@@ -212,6 +211,24 @@ func (h *Handler) Analytics(w http.ResponseWriter, r *http.Request) {
 		} else {
 			initialBalance = u.InitialBalance
 		}
+	}
+
+	if h.analyticsStore != nil {
+		resp, err := h.analyticsStore.ComputeForUser(r.Context(), authUser.UID, cats, year, selectedMonth, now, initialBalance)
+		if err != nil {
+			log.Printf("dashboard sql analytics error (%s): %v", authUser.UID, err)
+			httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to compute dashboard analytics")
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, resp)
+		return
+	}
+
+	txs, err := h.txStore.List(r.Context(), authUser.UID, transaction.ListFilter{})
+	if err != nil {
+		log.Printf("dashboard analytics load transactions error (%s): %v", authUser.UID, err)
+		httpx.WriteStoreError(w, err, http.StatusInternalServerError, "failed to load transactions")
+		return
 	}
 
 	resp := ComputeAnalyticsWithBalance(txs, cats, year, selectedMonth, now, initialBalance)

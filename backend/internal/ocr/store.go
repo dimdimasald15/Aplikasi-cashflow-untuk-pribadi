@@ -1,127 +1,190 @@
 package ocr
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	"image/draw"
-	"image/jpeg"
-	_ "image/png"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"cloud.google.com/go/firestore"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-const maxFirestoreReceiptBytes = 900 * 1024 // keep comfortably below Firestore's 1 MiB document limit
 
 var (
 	ErrReceiptNotFound  = errors.New("nota tidak ditemukan")
 	ErrReceiptForbidden = errors.New("akses ke nota ditolak")
 )
 
-// Receipt represents a stored receipt image owned by a user in Firestore.
-type Receipt struct {
-	ID        string    `json:"id" firestore:"id"`
-	UserID    string    `json:"user_id" firestore:"user_id"`
-	Filename  string    `json:"filename" firestore:"filename"`
-	MimeType  string    `json:"mime_type" firestore:"mime_type"`
-	SizeBytes int       `json:"size_bytes" firestore:"size_bytes"`
-	Data      []byte    `json:"-" firestore:"data"`
-	CreatedAt time.Time `json:"created_at" firestore:"created_at"`
+// ReceiptMetadata stores structured OCR extraction details alongside the receipt image in PostgreSQL.
+type ReceiptMetadata struct {
+	MerchantName string
+	Nominal      float64
+	Timestamp    string
+	Notes        string
+	RawItems     []RawItem
 }
 
-// ReceiptStore defines persistence operations for receipt images.
+// Receipt represents a stored receipt image and OCR metadata owned by a user in PostgreSQL.
+type Receipt struct {
+	ID           string    `json:"id"`
+	UserID       string    `json:"user_id"`
+	Filename     string    `json:"filename"`
+	MimeType     string    `json:"mime_type"`
+	SizeBytes    int       `json:"size_bytes"`
+	Data         []byte    `json:"-"`
+	MerchantName string    `json:"merchant_name,omitempty"`
+	OCRNominal   float64   `json:"ocr_nominal,omitempty"`
+	OCRTimestamp string    `json:"ocr_timestamp,omitempty"`
+	OCRItems     []RawItem `json:"ocr_items,omitempty"`
+	OCRNotes     string    `json:"ocr_notes,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// ReceiptStore defines persistence operations for receipt images and structured OCR data.
 type ReceiptStore interface {
-	Save(ctx context.Context, userID, filename, mimeType string, data []byte) (Receipt, error)
+	Save(ctx context.Context, userID, filename, mimeType string, data []byte, meta ...ReceiptMetadata) (Receipt, error)
 	Get(ctx context.Context, userID, id string) (Receipt, error)
 	GetBatch(ctx context.Context, userID string, ids []string) (map[string]Receipt, error)
 }
 
-// FirestoreReceiptStore implements ReceiptStore backed by Cloud Firestore.
-type FirestoreReceiptStore struct {
-	client *firestore.Client
+// PostgresReceiptStore implements ReceiptStore backed by PostgreSQL BYTEA + JSONB.
+type PostgresReceiptStore struct {
+	pool *pgxpool.Pool
 }
 
-// NewFirestoreReceiptStore creates a Firestore-backed receipt store.
-func NewFirestoreReceiptStore(client *firestore.Client) *FirestoreReceiptStore {
-	return &FirestoreReceiptStore{client: client}
+// NewPostgresReceiptStore creates a PostgreSQL-backed receipt store.
+func NewPostgresReceiptStore(pool *pgxpool.Pool) *PostgresReceiptStore {
+	return &PostgresReceiptStore{pool: pool}
 }
 
-// Save stores a validated receipt image under the receipts collection for userID.
-func (s *FirestoreReceiptStore) Save(ctx context.Context, userID, filename, mimeType string, data []byte) (Receipt, error) {
-	if s == nil || s.client == nil {
-		return Receipt{}, fmt.Errorf("firestore client is not initialized")
+// Save stores a validated receipt image and structured OCR JSONB metadata in PostgreSQL.
+func (s *PostgresReceiptStore) Save(
+	ctx context.Context,
+	userID, filename, mimeType string,
+	data []byte,
+	meta ...ReceiptMetadata,
+) (Receipt, error) {
+	if s == nil || s.pool == nil {
+		return Receipt{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	fittedData, fittedMIME, err := fitReceiptForStorage(data, mimeType)
+	var md ReceiptMetadata
+	if len(meta) > 0 {
+		md = meta[0]
+	}
+	items := md.RawItems
+	if items == nil {
+		items = []RawItem{}
+	}
+	itemsJSON, err := json.Marshal(items)
 	if err != nil {
-		return Receipt{}, err
+		return Receipt{}, fmt.Errorf("failed to marshal ocr_items jsonb: %w", err)
 	}
 
-	docRef := s.client.Collection("receipts").NewDoc()
-	cleanName := sanitizeReceiptFilename(filename, fittedMIME)
+	cleanName := sanitizeReceiptFilename(filename, mimeType)
+	nominalInt := int64(math.Round(md.Nominal))
+	if nominalInt < 0 {
+		nominalInt = 0
+	}
+
 	rec := Receipt{
-		ID:        docRef.ID,
-		UserID:    userID,
-		Filename:  cleanName,
-		MimeType:  fittedMIME,
-		SizeBytes: len(fittedData),
-		Data:      fittedData,
-		CreatedAt: time.Now().UTC(),
+		ID:           uuid.NewString(),
+		UserID:       userID,
+		Filename:     cleanName,
+		MimeType:     mimeType,
+		SizeBytes:    len(data),
+		Data:         append([]byte(nil), data...),
+		MerchantName: strings.TrimSpace(md.MerchantName),
+		OCRNominal:   float64(nominalInt),
+		OCRTimestamp: strings.TrimSpace(md.Timestamp),
+		OCRItems:     items,
+		OCRNotes:     strings.TrimSpace(md.Notes),
 	}
 
-	if _, err := docRef.Set(ctx, rec); err != nil {
-		return Receipt{}, fmt.Errorf("failed to save receipt %s: %w", docRef.ID, err)
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO receipts (
+			id, user_id, filename, mime_type, size_bytes, image_data,
+			merchant_name, ocr_nominal, ocr_timestamp, ocr_items, ocr_notes
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+		RETURNING created_at
+	`,
+		rec.ID,
+		rec.UserID,
+		rec.Filename,
+		rec.MimeType,
+		rec.SizeBytes,
+		rec.Data,
+		rec.MerchantName,
+		nominalInt,
+		rec.OCRTimestamp,
+		string(itemsJSON),
+		rec.OCRNotes,
+	).Scan(&rec.CreatedAt)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("failed to save receipt %s: %w", rec.ID, err)
 	}
+
 	return rec, nil
 }
 
 // Get fetches a single receipt image after checking ownership.
-func (s *FirestoreReceiptStore) Get(ctx context.Context, userID, id string) (Receipt, error) {
-	if s == nil || s.client == nil {
-		return Receipt{}, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresReceiptStore) Get(ctx context.Context, userID, id string) (Receipt, error) {
+	if s == nil || s.pool == nil {
+		return Receipt{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	snap, err := s.client.Collection("receipts").Doc(id).Get(ctx)
+	var rec Receipt
+	var ocrNominal int64
+	var itemsJSON []byte
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, user_id, filename, mime_type, size_bytes, image_data,
+			merchant_name, ocr_nominal, ocr_timestamp, ocr_items, ocr_notes, created_at
+		FROM receipts
+		WHERE id = $1
+	`, id).Scan(
+		&rec.ID,
+		&rec.UserID,
+		&rec.Filename,
+		&rec.MimeType,
+		&rec.SizeBytes,
+		&rec.Data,
+		&rec.MerchantName,
+		&ocrNominal,
+		&rec.OCRTimestamp,
+		&itemsJSON,
+		&rec.OCRNotes,
+		&rec.CreatedAt,
+	)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return Receipt{}, ErrReceiptNotFound
 		}
 		return Receipt{}, fmt.Errorf("failed to load receipt %s: %w", id, err)
 	}
-
-	var rec Receipt
-	if decodeErr := snap.DataTo(&rec); decodeErr != nil {
-		return Receipt{}, fmt.Errorf("failed to decode receipt %s: %w", id, decodeErr)
-	}
-	if rec.ID == "" {
-		rec.ID = snap.Ref.ID
-	}
 	if rec.UserID != userID {
 		return Receipt{}, ErrReceiptForbidden
+	}
+	rec.OCRNominal = float64(ocrNominal)
+	if len(itemsJSON) > 0 {
+		_ = json.Unmarshal(itemsJSON, &rec.OCRItems)
 	}
 	return rec, nil
 }
 
-// GetBatch loads multiple receipts by ID, filtering to documents owned by userID.
-func (s *FirestoreReceiptStore) GetBatch(ctx context.Context, userID string, ids []string) (map[string]Receipt, error) {
-	if s == nil || s.client == nil {
-		return nil, fmt.Errorf("firestore client is not initialized")
+// GetBatch loads multiple receipts by ID, verifying ownership by userID.
+func (s *PostgresReceiptStore) GetBatch(ctx context.Context, userID string, ids []string) (map[string]Receipt, error) {
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("postgresql pool is not initialized")
 	}
 
 	result := make(map[string]Receipt, len(ids))
-	if len(ids) == 0 {
-		return result, nil
-	}
-
-	col := s.client.Collection("receipts")
-	refs := make([]*firestore.DocumentRef, 0, len(ids))
+	cleanIDs := make([]string, 0, len(ids))
 	seen := make(map[string]struct{}, len(ids))
 	for _, rawID := range ids {
 		id := strings.TrimSpace(rawID)
@@ -132,65 +195,58 @@ func (s *FirestoreReceiptStore) GetBatch(ctx context.Context, userID string, ids
 			continue
 		}
 		seen[id] = struct{}{}
-		refs = append(refs, col.Doc(id))
+		cleanIDs = append(cleanIDs, id)
 	}
 
-	if len(refs) == 0 {
+	if len(cleanIDs) == 0 {
 		return result, nil
 	}
 
-	snaps, err := s.client.GetAll(ctx, refs)
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, user_id, filename, mime_type, size_bytes, image_data,
+			merchant_name, ocr_nominal, ocr_timestamp, ocr_items, ocr_notes, created_at
+		FROM receipts
+		WHERE id = ANY($1)
+	`, cleanIDs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to batch load receipts: %w", err)
 	}
+	defer rows.Close()
 
-	for _, snap := range snaps {
-		if !snap.Exists() {
-			continue
-		}
+	for rows.Next() {
 		var rec Receipt
-		if decodeErr := snap.DataTo(&rec); decodeErr != nil {
-			return nil, fmt.Errorf("failed to decode receipt %s: %w", snap.Ref.ID, decodeErr)
-		}
-		if rec.ID == "" {
-			rec.ID = snap.Ref.ID
+		var ocrNominal int64
+		var itemsJSON []byte
+		if scanErr := rows.Scan(
+			&rec.ID,
+			&rec.UserID,
+			&rec.Filename,
+			&rec.MimeType,
+			&rec.SizeBytes,
+			&rec.Data,
+			&rec.MerchantName,
+			&ocrNominal,
+			&rec.OCRTimestamp,
+			&itemsJSON,
+			&rec.OCRNotes,
+			&rec.CreatedAt,
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan batch receipt: %w", scanErr)
 		}
 		if rec.UserID != userID {
 			return nil, ErrReceiptForbidden
 		}
+		rec.OCRNominal = float64(ocrNominal)
+		if len(itemsJSON) > 0 {
+			_ = json.Unmarshal(itemsJSON, &rec.OCRItems)
+		}
 		result[rec.ID] = rec
+	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return nil, fmt.Errorf("failed iterating batch receipts: %w", rowsErr)
 	}
 
 	return result, nil
-}
-
-func fitReceiptForStorage(data []byte, mimeType string) ([]byte, string, error) {
-	if len(data) <= maxFirestoreReceiptBytes {
-		return data, mimeType, nil
-	}
-
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, "", fmt.Errorf("ukuran gambar (%d bytes) terlalu besar untuk disimpan langsung dan tidak dapat dikompresi ulang (%w)", len(data), err)
-	}
-
-	// Draw onto white background to avoid black artifacts on PNG transparency.
-	bounds := img.Bounds()
-	rgba := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	draw.Draw(rgba, rgba.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.Draw(rgba, rgba.Bounds(), img, bounds.Min, draw.Over)
-
-	for _, quality := range []int{78, 65, 52} {
-		var buf bytes.Buffer
-		if encErr := jpeg.Encode(&buf, rgba, &jpeg.Options{Quality: quality}); encErr != nil {
-			return nil, "", fmt.Errorf("failed to compress receipt image: %w", encErr)
-		}
-		if buf.Len() <= maxFirestoreReceiptBytes {
-			return buf.Bytes(), "image/jpeg", nil
-		}
-	}
-
-	return nil, "", fmt.Errorf("ukuran nota melebihi kapasitas penyimpanan dokumen (%d bytes)", maxFirestoreReceiptBytes)
 }
 
 func sanitizeReceiptFilename(rawName, mimeType string) string {

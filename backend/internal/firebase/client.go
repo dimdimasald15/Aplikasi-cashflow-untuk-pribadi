@@ -2,39 +2,56 @@ package firebase
 
 import (
 	"context"
-	"errors"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"cashflow-backend/internal/middleware"
 
-	"cloud.google.com/go/firestore"
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/auth"
-	"google.golang.org/api/iterator"
 	"google.golang.org/api/option"
 )
 
-// Client wraps Firebase dependencies used across backend handlers.
+// Client wraps Firebase Authentication dependencies used for verifying user ID tokens.
 type Client struct {
-	Auth      *auth.Client
-	Firestore *firestore.Client
+	Auth *auth.Client
 }
 
-// NewClient initializes Firebase Admin SDK, Auth, and Firestore when credentials are configured.
-// If GOOGLE_APPLICATION_CREDENTIALS is empty, it returns a nil Client without error so
-// local development can verify HTTP wiring before Firebase service account keys are added.
+// NewClient initializes Firebase Admin SDK Auth client using FIREBASE_CREDENTIALS_JSON
+// (raw JSON or base64-encoded JSON) first, falling back to credentialsPath (GOOGLE_APPLICATION_CREDENTIALS).
+// If neither is configured, it returns (nil, nil) so local development can inspect wiring cleanly.
 func NewClient(ctx context.Context, projectID, credentialsPath string) (*Client, error) {
-	if credentialsPath == "" {
+	rawCreds := strings.TrimSpace(os.Getenv("FIREBASE_CREDENTIALS_JSON"))
+	var opt option.ClientOption
+	var detectedProjectID string
+
+	switch {
+	case rawCreds != "":
+		credBytes, parsedProjectID, err := parseCredentialsJSON(rawCreds)
+		if err != nil {
+			return nil, fmt.Errorf("invalid FIREBASE_CREDENTIALS_JSON: %w", err)
+		}
+		detectedProjectID = parsedProjectID
+		opt = option.WithCredentialsJSON(credBytes)
+	case strings.TrimSpace(credentialsPath) != "":
+		if _, err := os.Stat(credentialsPath); err != nil {
+			return nil, fmt.Errorf("firebase credentials file check failed (%s): %w", credentialsPath, err)
+		}
+		opt = option.WithCredentialsFile(credentialsPath)
+	default:
 		return nil, nil
 	}
 
-	if _, err := os.Stat(credentialsPath); err != nil {
-		return nil, fmt.Errorf("firebase credentials file check failed (%s): %w", credentialsPath, err)
+	effectiveProjectID := strings.TrimSpace(projectID)
+	if effectiveProjectID == "" {
+		effectiveProjectID = detectedProjectID
 	}
 
-	cfg := &firebase.Config{ProjectID: projectID}
-	app, err := firebase.NewApp(ctx, cfg, option.WithCredentialsFile(credentialsPath))
+	cfg := &firebase.Config{ProjectID: effectiveProjectID}
+	app, err := firebase.NewApp(ctx, cfg, opt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize firebase app: %w", err)
 	}
@@ -44,14 +61,8 @@ func NewClient(ctx context.Context, projectID, credentialsPath string) (*Client,
 		return nil, fmt.Errorf("failed to initialize firebase auth client: %w", err)
 	}
 
-	fs, err := app.Firestore(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to initialize firestore client: %w", err)
-	}
-
 	return &Client{
-		Auth:      authClient,
-		Firestore: fs,
+		Auth: authClient,
 	}, nil
 }
 
@@ -73,26 +84,29 @@ func (c *Client) VerifyIDToken(ctx context.Context, idToken string) (middleware.
 	}, nil
 }
 
-// Close releases underlying Firestore resources.
+// Close satisfies lifecycle cleanup symmetry; Firebase Auth client needs no explicit close.
 func (c *Client) Close() error {
-	if c == nil || c.Firestore == nil {
-		return nil
-	}
-	if err := c.Firestore.Close(); err != nil {
-		return fmt.Errorf("failed to close firestore client: %w", err)
-	}
 	return nil
 }
 
-// Ping verifies Firestore connectivity by attempting a lightweight metadata read.
-func (c *Client) Ping(ctx context.Context) error {
-	if c == nil || c.Firestore == nil {
-		return fmt.Errorf("firestore client is not initialized")
+func parseCredentialsJSON(raw string) ([]byte, string, error) {
+	trimmed := strings.TrimSpace(raw)
+	var credBytes []byte
+	if strings.HasPrefix(trimmed, "{") {
+		credBytes = []byte(trimmed)
+	} else {
+		decoded, err := base64.StdEncoding.DecodeString(trimmed)
+		if err != nil {
+			return nil, "", fmt.Errorf("expected raw JSON or base64-encoded JSON: %w", err)
+		}
+		credBytes = decoded
 	}
-	iter := c.Firestore.Collections(ctx)
-	_, err := iter.Next()
-	if err != nil && !errors.Is(err, iterator.Done) {
-		return fmt.Errorf("firestore ping failed: %w", err)
+
+	var meta struct {
+		ProjectID string `json:"project_id"`
 	}
-	return nil
+	if err := json.Unmarshal(credBytes, &meta); err != nil {
+		return nil, "", fmt.Errorf("decoded credentials are not valid JSON: %w", err)
+	}
+	return credBytes, meta.ProjectID, nil
 }

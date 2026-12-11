@@ -2,8 +2,9 @@
 
 Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitektur terpisah:
 - **Backend API (Go)**: Deploy sebagai container menggunakan `backend/Dockerfile` ke **Google Cloud Run** atau **Railway**.
+- **Database Utama**: **PostgreSQL (Neon)** melalui environment variable `DATABASE_URL` (skema otomatis dimigrasi saat startup via `backend/internal/database/schema.sql`).
 - **Frontend (Next.js)**: Deploy ke **Vercel** (menggunakan Root Directory `frontend`).
-- **Auth & Database**: **Firebase Authentication** & **Cloud Firestore** (konfigurasi domain produksi pada Authorized Domains).
+- **Auth**: **Firebase Authentication** (verifikasi Firebase ID Token di backend Go; konfigurasi domain produksi pada Authorized Domains).
 
 ---
 
@@ -14,10 +15,11 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
 | Variabel | Wajib | Contoh / Default | Keterangan |
 | :--- | :---: | :--- | :--- |
 | `PORT` | Opsional | `8080` | Port HTTP server Go (otomatis disuntikkan oleh Cloud Run / Railway). |
-| `CORS_ALLOWED_ORIGIN` | **Ya** | `http://localhost:3000,https://app-anda.vercel.app` | Daftar origin yang diizinkan, dipisahkan koma (`,`) tanpa spasi atau boleh dengan spasi setelah koma. |
-| `FIREBASE_PROJECT_ID` | **Ya*** | `cashflow-pribadi-123` | Project ID Firebase (jika kosong dan memakai `FIREBASE_CREDENTIALS_JSON`, backend juga mencoba membaca `project_id` dari JSON service account). |
-| `FIREBASE_CREDENTIALS_JSON` | **Ya (Produksi)** | `{"type":"service_account",...}` atau string Base64 | Prioritas utama kredensial Firebase Admin SDK di produksi. Mendukung JSON mentah maupun hasil encode Base64. |
-| `GOOGLE_APPLICATION_CREDENTIALS` | **Ya (Lokal)** | `./firebase-service-account.json` | Fallback path file JSON service account untuk development lokal jika `FIREBASE_CREDENTIALS_JSON` tidak diset. |
+| `CORS_ALLOWED_ORIGIN` | **Ya** | `http://localhost:3000,https://app-anda.vercel.app` | Daftar origin yang diizinkan, dipisahkan koma (`,`). |
+| `DATABASE_URL` | **Ya** | `postgresql://user:pass@ep-xxxx.aws.neon.tech/cashflow?sslmode=require` | Connection string PostgreSQL (Neon). Wajib memakai `sslmode=require` untuk Neon. |
+| `FIREBASE_PROJECT_ID` | **Ya*** | `cashflow-pribadi-123` | Project ID Firebase (jika kosong dan memakai `FIREBASE_CREDENTIALS_JSON`, backend mencoba membaca `project_id` dari JSON service account). |
+| `FIREBASE_CREDENTIALS_JSON` | **Ya (Produksi)** | `{"type":"service_account",...}` atau string Base64 | Prioritas utama kredensial Firebase Admin SDK (Auth) di produksi. Mendukung JSON mentah maupun Base64. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | **Ya (Lokal)** | `./service-account.json` | Fallback path file JSON service account untuk development lokal jika `FIREBASE_CREDENTIALS_JSON` tidak diset. |
 | `GEMINI_API_KEY` | **Ya (OCR)** | `AIzaSy...` | API Key Gemini untuk fitur Scan Struk (`POST /api/v1/ocr/receipt`). |
 | `GEMINI_MODEL` | Opsional | `gemini-3.5-flash-lite` | Override model Gemini Vision yang digunakan backend OCR. |
 
@@ -35,7 +37,16 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
 
 ---
 
-## 2. Menyiapkan `FIREBASE_CREDENTIALS_JSON`
+## 2. Menyiapkan PostgreSQL (Neon) & `DATABASE_URL`
+
+1. Buat project dan database baru di [Neon](https://neon.tech).
+2. Salin **Connection string** (pooled atau direct) yang berakhiran `?sslmode=require`.
+3. Simpan ke `DATABASE_URL` di `backend/.env` (lokal) atau di secret/environment variables Cloud Run / Railway.
+4. Saat backend Go dijalankan pertama kali, `database.Migrate` otomatis mengeksekusi `CREATE TABLE IF NOT EXISTS ...` (`users`, `categories`, `receipts`, `transactions`, `budgets`) beserta seluruh index.
+
+---
+
+## 3. Menyiapkan `FIREBASE_CREDENTIALS_JSON` (Firebase Authentication)
 
 1. Buka **Firebase Console** -> **Project Settings** -> **Service accounts** -> klik **Generate new private key** untuk mengunduh file JSON service account.
 2. **Jangan commit file JSON tersebut ke Git.**
@@ -43,17 +54,17 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
    - **Opsi Base64 (Disarankan untuk menghindari masalah newline/kutip di UI env vars)**:
      - Windows PowerShell:
        ```powershell
-       [Convert]::ToBase64String([IO.File]::ReadAllBytes("firebase-service-account.json"))
+       [Convert]::ToBase64String([IO.File]::ReadAllBytes("service-account.json"))
        ```
      - macOS / Linux:
        ```bash
-       base64 -w 0 firebase-service-account.json
+       base64 -w 0 service-account.json
        ```
    - **Opsi JSON Mentah**: Tempelkan seluruh isi file JSON (satu baris / raw JSON yang valid dimulai dengan `{`).
 
 ---
 
-## 3. Deploy Backend Go
+## 4. Deploy Backend Go
 
 ### Opsi A: Google Cloud Run
 1. Pastikan Google Cloud CLI (`gcloud`) sudah terpasang dan login (`gcloud auth login`), lalu aktifkan project:
@@ -71,7 +82,7 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
      --port 8080 \
      --set-env-vars "FIREBASE_PROJECT_ID=PROJECT_ID_ANDA,CORS_ALLOWED_ORIGIN=http://localhost:3000,GEMINI_MODEL=gemini-3.5-flash-lite"
    ```
-3. Tambahkan secret/env sensitif (`FIREBASE_CREDENTIALS_JSON` dan `GEMINI_API_KEY`) melalui Cloud Run Console -> **Edit & Deploy New Revision** -> **Variables & Secrets** (atau Secret Manager).
+3. Tambahkan secret/env sensitif (`DATABASE_URL`, `FIREBASE_CREDENTIALS_JSON`, dan `GEMINI_API_KEY`) melalui Cloud Run Console -> **Edit & Deploy New Revision** -> **Variables & Secrets** (atau Secret Manager).
 4. Catat Service URL hasil deploy (misalnya `https://cashflow-backend-xxxx-et.a.run.app`).
 5. Uji endpoint healthcheck publik:
    ```bash
@@ -85,12 +96,12 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
    - Set **Root Directory** ke `backend`.
    - Railway otomatis mendeteksi `backend/Dockerfile`.
    - Set **Healthcheck Path** ke `/health`.
-3. Masuk ke tab **Variables**, lalu tambahkan seluruh environment variables backend (`FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_JSON`, `CORS_ALLOWED_ORIGIN`, `GEMINI_API_KEY`, `GEMINI_MODEL`).
+3. Masuk ke tab **Variables**, lalu tambahkan seluruh environment variables backend (`DATABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_JSON`, `CORS_ALLOWED_ORIGIN`, `GEMINI_API_KEY`, `GEMINI_MODEL`).
 4. Catat domain publik dari Railway -> tab **Settings** -> **Networking** -> **Generate Domain**.
 
 ---
 
-## 4. Deploy Frontend Next.js ke Vercel
+## 5. Deploy Frontend Next.js ke Vercel
 
 1. Login ke [Vercel](https://vercel.com) -> **Add New Project** -> pilih repository ini.
 2. Pada bagian **Configure Project**:
@@ -101,7 +112,7 @@ Dokumen ini menjelaskan langkah demi langkah deployment aplikasi dengan arsitekt
 
 ---
 
-## 5. Sinkronisasi CORS & Firebase Authorized Domains (Wajib)
+## 6. Sinkronisasi CORS & Firebase Authorized Domains (Wajib)
 
 Setelah mendapatkan URL final Vercel, lakukan dua pembaruan berikut agar autentikasi dan pemanggilan API tidak diblokir browser:
 
@@ -119,9 +130,9 @@ Setelah mendapatkan URL final Vercel, lakukan dua pembaruan berikut agar autenti
 
 ---
 
-## 6. Checklist Verifikasi Pasca-Deploy
+## 7. Checklist Verifikasi Pasca-Deploy
 
 - [ ] `GET https://<backend-url>/health` mengembalikan HTTP `200` dengan `{"status":"ok"}`.
-- [ ] `GET https://<backend-url>/api/v1/health` mengembalikan `{"status":"ok","firestore":"connected",...}`.
+- [ ] `GET https://<backend-url>/api/v1/health` mengembalikan `{"status":"ok","postgresql":"connected","auth":"configured",...}`.
 - [ ] Buka `https://<frontend-url>/login`, uji login Email & Google Account (pastikan tidak ada error CORS maupun `auth/unauthorized-domain`).
-- [ ] Uji CRUD transaksi, import/export CSV, halaman Dashboard Pivot Table, kalkulator SPK `/decision`, serta Scan Struk OCR di `/transactions`.
+- [ ] Uji CRUD transaksi, budgets, import/export CSV, halaman Dashboard Pivot Table, kalkulator SPK `/decision`, serta Scan Struk OCR & Preview Nota di `/transactions`.

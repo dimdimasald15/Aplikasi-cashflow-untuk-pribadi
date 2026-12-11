@@ -93,17 +93,26 @@ func newMemoryReceiptStore() *memoryReceiptStore {
 	}
 }
 
-func (m *memoryReceiptStore) Save(_ context.Context, userID, filename, mimeType string, data []byte) (Receipt, error) {
+func (m *memoryReceiptStore) Save(_ context.Context, userID, filename, mimeType string, data []byte, meta ...ReceiptMetadata) (Receipt, error) {
 	m.seq++
 	id := fmt.Sprintf("rcpt-%d", m.seq)
+	var md ReceiptMetadata
+	if len(meta) > 0 {
+		md = meta[0]
+	}
 	rec := Receipt{
-		ID:        id,
-		UserID:    userID,
-		Filename:  sanitizeReceiptFilename(filename, mimeType),
-		MimeType:  mimeType,
-		SizeBytes: len(data),
-		Data:      append([]byte(nil), data...),
-		CreatedAt: time.Now().UTC(),
+		ID:           id,
+		UserID:       userID,
+		Filename:     sanitizeReceiptFilename(filename, mimeType),
+		MimeType:     mimeType,
+		SizeBytes:    len(data),
+		Data:         append([]byte(nil), data...),
+		MerchantName: md.MerchantName,
+		OCRNominal:   md.Nominal,
+		OCRTimestamp: md.Timestamp,
+		OCRItems:     md.RawItems,
+		OCRNotes:     md.Notes,
+		CreatedAt:    time.Now().UTC(),
 	}
 	m.items[id] = rec
 	return rec, nil

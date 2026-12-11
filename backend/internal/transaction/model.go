@@ -17,19 +17,19 @@ var (
 	ErrForbidden = errors.New("forbidden access to transaction")
 )
 
-// Transaction represents a cashflow transaction record stored in Firestore.
+// Transaction represents a cashflow transaction record stored in PostgreSQL.
 type Transaction struct {
-	ID                 string                   `json:"id" firestore:"id"`
-	UserID             string                   `json:"user_id" firestore:"user_id"`
-	Type               category.TransactionType `json:"type" firestore:"type"`
-	Amount             float64                  `json:"amount" firestore:"amount"`
-	Category           string                   `json:"category" firestore:"category"`
-	Date               string                   `json:"date" firestore:"date"`
-	Week               int                      `json:"week" firestore:"week"`
-	Notes              string                   `json:"notes,omitempty" firestore:"notes,omitempty"`
-	SourceImageURL     string                   `json:"source_image_url,omitempty" firestore:"source_image_url,omitempty"`
-	OCRConfidenceScore *float64                 `json:"ocr_confidence_score,omitempty" firestore:"ocr_confidence_score,omitempty"`
-	CreatedAt          time.Time                `json:"created_at" firestore:"created_at"`
+	ID                 string                   `json:"id"`
+	UserID             string                   `json:"user_id"`
+	Type               category.TransactionType `json:"type"`
+	Amount             float64                  `json:"amount"`
+	Category           string                   `json:"category"`
+	Date               string                   `json:"date"`
+	Week               int                      `json:"week"`
+	Notes              string                   `json:"notes,omitempty"`
+	SourceImageURL     string                   `json:"source_image_url,omitempty"`
+	OCRConfidenceScore *float64                 `json:"ocr_confidence_score,omitempty"`
+	CreatedAt          time.Time                `json:"created_at"`
 }
 
 // CreateInput holds validated payload fields for creating or updating a transaction.

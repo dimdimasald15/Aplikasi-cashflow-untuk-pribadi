@@ -248,6 +248,7 @@ export interface OcrRawItem {
 export interface OcrReceiptResponse {
   receipt_id?: string;
   receipt_url?: string;
+  merchant_name?: string;
   nominal: number;
   timestamp: string;
   suggested_category_id: string;

@@ -116,7 +116,13 @@ func (h *Handler) ScanReceipt(w http.ResponseWriter, r *http.Request) {
 	normalized := normalizeScanResult(result, userCategories, h.nowFn())
 
 	if h.receipts != nil {
-		saved, saveErr := h.receipts.Save(r.Context(), authUser.UID, filename, mimeType, imageBytes)
+		saved, saveErr := h.receipts.Save(r.Context(), authUser.UID, filename, mimeType, imageBytes, ReceiptMetadata{
+			MerchantName: normalized.MerchantName,
+			Nominal:      normalized.Nominal,
+			Timestamp:    normalized.Timestamp,
+			Notes:        normalized.Notes,
+			RawItems:     normalized.RawItems,
+		})
 		if saveErr != nil {
 			log.Printf("ocr save receipt error for user %s: %v", authUser.UID, saveErr)
 			httpx.WriteError(w, http.StatusInternalServerError, "ekstraksi berhasil, tetapi gagal menyimpan arsip gambar nota")
@@ -414,6 +420,12 @@ func normalizeScanResult(
 
 	result.Timestamp = normalizeTimestamp(result.Timestamp, now)
 	result.Notes = strings.TrimSpace(result.Notes)
+	result.MerchantName = strings.TrimSpace(result.MerchantName)
+	if result.MerchantName == "" {
+		if idx := strings.Index(result.Notes, " - "); idx > 0 {
+			result.MerchantName = strings.TrimSpace(result.Notes[:idx])
+		}
+	}
 
 	if result.RawItems == nil {
 		result.RawItems = []RawItem{}

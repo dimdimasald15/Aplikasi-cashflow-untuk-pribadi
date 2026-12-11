@@ -33,6 +33,7 @@ type RawItem struct {
 type ReceiptScanResult struct {
 	ReceiptID             string                   `json:"receipt_id,omitempty"`
 	ReceiptURL            string                   `json:"receipt_url,omitempty"`
+	MerchantName          string                   `json:"merchant_name,omitempty"`
 	Nominal               float64                  `json:"nominal"`
 	Timestamp             string                   `json:"timestamp"`
 	SuggestedCategoryID   string                   `json:"suggested_category_id"`
@@ -209,8 +210,9 @@ func buildReceiptPrompt(categories []category.Category) string {
 	b.WriteString("1. nominal: total akhir pembayaran pada struk (grand total / total bayar setelah diskon & pajak) sebagai angka float tanpa simbol mata uang atau pemisah ribuan. Jika rupiah tertulis 45.000 atau 45,000, kembalikan 45000.\n")
 	b.WriteString("2. timestamp: tanggal & waktu transaksi pada struk dalam format ISO 8601 (contoh: 2026-12-05T14:30:00+07:00 atau 2026-12-05 jika hanya tanggal). Jika tanggal tidak terbaca sama sekali, isi string kosong \"\".\n")
 	b.WriteString("3. suggested_category_id & suggested_type: pilih SATU kategori paling relevan dari daftar kategori milik user di bawah ini. Isi suggested_category_id persis dengan field id dan suggested_type persis dengan field type kategori tersebut.\n")
-	b.WriteString("4. notes: format ringkas '[Nama Toko/Merchant] - [Ringkasan Item Utama]' dalam bahasa Indonesia (maksimal 200 karakter).\n")
-	b.WriteString("5. raw_items: daftar item & harga yang terbaca pada struk sebagai array {name, price}.\n\n")
+	b.WriteString("4. merchant_name: nama toko atau merchant pada struk (jika tidak terbaca, isi string kosong \"\").\n")
+	b.WriteString("5. notes: format ringkas '[Nama Toko/Merchant] - [Ringkasan Item Utama]' dalam bahasa Indonesia (maksimal 200 karakter).\n")
+	b.WriteString("6. raw_items: daftar item & harga yang terbaca pada struk sebagai array {name, price}.\n\n")
 	b.WriteString("Daftar kategori user:\n")
 
 	if len(categories) == 0 {
@@ -248,6 +250,10 @@ func receiptResponseSchema() map[string]any {
 				"type":        "STRING",
 				"enum":        []string{"INCOME", "EXPENSE", "INVESTMENT", "DEBT_IN", "DEBT_OUT"},
 				"description": "Tipe transaksi sesuai kategori terpilih",
+			},
+			"merchant_name": map[string]any{
+				"type":        "STRING",
+				"description": "Nama toko atau merchant pada struk",
 			},
 			"notes": map[string]any{
 				"type":        "STRING",

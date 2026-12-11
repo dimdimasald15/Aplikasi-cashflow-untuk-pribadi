@@ -4,37 +4,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
-
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
-// IsQuotaExceeded reports whether err represents a Firestore ResourceExhausted quota error.
-func IsQuotaExceeded(err error) bool {
-	if err == nil {
-		return false
-	}
-	if st, ok := status.FromError(err); ok && st.Code() == codes.ResourceExhausted {
-		return true
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "ResourceExhausted") || strings.Contains(msg, "Quota exceeded")
-}
-
-// WriteStoreError writes 429 when Firestore daily quota is exceeded, otherwise writes fallbackStatus + fallbackMessage.
-func WriteStoreError(w http.ResponseWriter, err error, fallbackStatus int, fallbackMessage string) {
-	if IsQuotaExceeded(err) {
-		WriteError(
-			w,
-			http.StatusTooManyRequests,
-			"Kuota harian Firestore terlampaui. Tunggu reset kuota harian Firebase (pukul 00:00 waktu Pasifik / ~15:00 WIB) atau upgrade project Firebase ke Blaze Plan.",
-		)
-		return
-	}
+// WriteStoreError writes a standardized error response for repository/store failures.
+func WriteStoreError(w http.ResponseWriter, _ error, fallbackStatus int, fallbackMessage string) {
 	WriteError(w, fallbackStatus, fallbackMessage)
 }
 
@@ -50,12 +27,36 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 	WriteJSON(w, status, ErrorResponse{Error: message})
 }
 
-// CORS wraps an http.Handler to allow browser requests from the configured frontend origin.
-func CORS(allowedOrigin string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if allowedOrigin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+// CORS wraps an http.Handler to allow browser requests from one or more comma-separated origins.
+func CORS(allowedOrigins string, next http.Handler) http.Handler {
+	allowedSet := make(map[string]struct{})
+	allowWildcard := false
+	for _, raw := range strings.Split(allowedOrigins, ",") {
+		origin := strings.TrimSpace(raw)
+		if origin == "" {
+			continue
 		}
+		if origin == "*" {
+			allowWildcard = true
+		}
+		allowedSet[origin] = struct{}{}
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqOrigin := strings.TrimSpace(r.Header.Get("Origin"))
+		if allowWildcard {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		} else if reqOrigin != "" {
+			if _, ok := allowedSet[reqOrigin]; ok {
+				w.Header().Set("Access-Control-Allow-Origin", reqOrigin)
+				w.Header().Add("Vary", "Origin")
+			}
+		} else if len(allowedSet) == 1 {
+			for single := range allowedSet {
+				w.Header().Set("Access-Control-Allow-Origin", single)
+			}
+		}
+
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 

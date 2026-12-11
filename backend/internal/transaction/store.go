@@ -2,17 +2,17 @@ package transaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"sort"
+	"math"
 	"strings"
 	"time"
 
 	"cashflow-backend/internal/category"
 
-	"cloud.google.com/go/firestore"
-	"google.golang.org/api/iterator"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const maxBulkDeleteItems = 500
@@ -26,126 +26,170 @@ type Store interface {
 	BulkDelete(ctx context.Context, userID string, ids []string) (int, error)
 }
 
-// FirestoreStore implements Store using Cloud Firestore.
-type FirestoreStore struct {
-	client *firestore.Client
+// PostgresStore implements Store using PostgreSQL via pgxpool.
+type PostgresStore struct {
+	pool *pgxpool.Pool
 }
 
-// NewFirestoreStore constructs a Firestore-backed transaction store.
-func NewFirestoreStore(client *firestore.Client) *FirestoreStore {
-	return &FirestoreStore{client: client}
+// NewPostgresStore constructs a PostgreSQL-backed transaction store.
+func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
+	return &PostgresStore{pool: pool}
 }
 
-// List returns transactions belonging to userID, filtered and sorted newest-first.
-// Filtering and sorting happen in-memory after querying user_id so fresh Firestore
-// databases work without requiring manual composite index configuration.
-func (s *FirestoreStore) List(ctx context.Context, userID string, filter ListFilter) ([]Transaction, error) {
-	if s == nil || s.client == nil {
-		return nil, fmt.Errorf("firestore client is not initialized")
+// List returns transactions belonging to userID, filtered in SQL and sorted newest-first.
+func (s *PostgresStore) List(ctx context.Context, userID string, filter ListFilter) ([]Transaction, error) {
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	iter := s.client.Collection("transactions").Where("user_id", "==", userID).Documents(ctx)
-	defer iter.Stop()
+	var b strings.Builder
+	b.WriteString(`
+		SELECT id, user_id, type, amount, category, transaction_date, week, notes, source_image_url, ocr_confidence_score, created_at
+		FROM transactions
+		WHERE user_id = $1
+	`)
+	args := []any{userID}
+	argIdx := 2
+
+	if filter.Month != "" {
+		monthStart := filter.Month + "-01"
+		b.WriteString(fmt.Sprintf(" AND transaction_date >= $%d::date AND transaction_date < ($%d::date + INTERVAL '1 month')", argIdx, argIdx))
+		args = append(args, monthStart)
+		argIdx++
+	}
+	if filter.Type != "" {
+		b.WriteString(fmt.Sprintf(" AND type = $%d", argIdx))
+		args = append(args, string(filter.Type))
+		argIdx++
+	}
+	if filter.Category != "" {
+		b.WriteString(fmt.Sprintf(" AND LOWER(category) = LOWER($%d)", argIdx))
+		args = append(args, filter.Category)
+	}
+
+	b.WriteString(" ORDER BY transaction_date DESC, created_at DESC")
+
+	rows, err := s.pool.Query(ctx, b.String(), args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list transactions for user %s: %w", userID, err)
+	}
+	defer rows.Close()
 
 	items := make([]Transaction, 0)
-	for {
-		snap, err := iter.Next()
-		if err == iterator.Done {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("failed to list transactions for user %s: %w", userID, err)
-		}
-
+	for rows.Next() {
 		var tx Transaction
-		if decodeErr := snap.DataTo(&tx); decodeErr != nil {
-			return nil, fmt.Errorf("failed to decode transaction %s: %w", snap.Ref.ID, decodeErr)
+		var rawType string
+		var amountInt int64
+		var txDate time.Time
+		if scanErr := rows.Scan(
+			&tx.ID,
+			&tx.UserID,
+			&rawType,
+			&amountInt,
+			&tx.Category,
+			&txDate,
+			&tx.Week,
+			&tx.Notes,
+			&tx.SourceImageURL,
+			&tx.OCRConfidenceScore,
+			&tx.CreatedAt,
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan transaction row: %w", scanErr)
 		}
-		if tx.ID == "" {
-			tx.ID = snap.Ref.ID
-		}
+		tx.Type = category.TransactionType(rawType)
 		if tx.Type == "" {
 			tx.Type = category.TypeExpense
 		}
+		tx.Amount = float64(amountInt)
+		tx.Date = txDate.Format("2006-01-02")
 		if tx.Week < 1 || tx.Week > 5 {
 			tx.Week = ComputeWeekOfMonth(tx.Date)
 		}
-
-		if filter.Month != "" && !strings.HasPrefix(tx.Date, filter.Month) {
-			continue
-		}
-		if filter.Type != "" && tx.Type != filter.Type {
-			continue
-		}
-		if filter.Category != "" && !strings.EqualFold(tx.Category, filter.Category) {
-			continue
-		}
-
 		items = append(items, tx)
 	}
-
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].Date != items[j].Date {
-			return items[i].Date > items[j].Date
-		}
-		return items[i].CreatedAt.After(items[j].CreatedAt)
-	})
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return nil, fmt.Errorf("failed iterating transactions for user %s: %w", userID, rowsErr)
+	}
 
 	return items, nil
 }
 
-// Create inserts a new transaction document for userID.
-func (s *FirestoreStore) Create(ctx context.Context, userID string, input CreateInput) (Transaction, error) {
-	if s == nil || s.client == nil {
-		return Transaction{}, fmt.Errorf("firestore client is not initialized")
+// Create inserts a new transaction row for userID.
+func (s *PostgresStore) Create(ctx context.Context, userID string, input CreateInput) (Transaction, error) {
+	if s == nil || s.pool == nil {
+		return Transaction{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
 	week := input.Week
 	if week < 1 || week > 5 {
 		week = ComputeWeekOfMonth(input.Date)
 	}
+	amountInt := int64(math.Round(input.Amount))
+	if amountInt < 1 {
+		amountInt = 1
+	}
 
-	docRef := s.client.Collection("transactions").NewDoc()
+	receiptID := s.resolveOwnedReceiptID(ctx, userID, input.SourceImageURL)
+
 	tx := Transaction{
-		ID:                 docRef.ID,
+		ID:                 uuid.NewString(),
 		UserID:             userID,
 		Type:               input.Type,
-		Amount:             input.Amount,
+		Amount:             float64(amountInt),
 		Category:           input.Category,
 		Date:               input.Date,
 		Week:               week,
 		Notes:              input.Notes,
 		SourceImageURL:     input.SourceImageURL,
 		OCRConfidenceScore: input.OCRConfidenceScore,
-		CreatedAt:          time.Now().UTC(),
 	}
 
-	if _, err := docRef.Set(ctx, tx); err != nil {
-		return Transaction{}, fmt.Errorf("failed to create transaction %s: %w", docRef.ID, err)
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO transactions (
+			id, user_id, type, amount, category, transaction_date, week,
+			notes, source_image_url, ocr_confidence_score, receipt_id
+		)
+		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10, $11)
+		RETURNING created_at
+	`,
+		tx.ID,
+		tx.UserID,
+		string(tx.Type),
+		amountInt,
+		tx.Category,
+		tx.Date,
+		tx.Week,
+		tx.Notes,
+		tx.SourceImageURL,
+		tx.OCRConfidenceScore,
+		receiptID,
+	).Scan(&tx.CreatedAt)
+	if err != nil {
+		return Transaction{}, fmt.Errorf("failed to create transaction %s: %w", tx.ID, err)
 	}
 	return tx, nil
 }
 
 // Update replaces mutable fields on an existing transaction after verifying ownership.
-func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input CreateInput) (Transaction, error) {
-	if s == nil || s.client == nil {
-		return Transaction{}, fmt.Errorf("firestore client is not initialized")
+func (s *PostgresStore) Update(ctx context.Context, userID, id string, input CreateInput) (Transaction, error) {
+	if s == nil || s.pool == nil {
+		return Transaction{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("transactions").Doc(id)
-	snap, err := docRef.Get(ctx)
+	var ownerID string
+	var createdAt time.Time
+	err := s.pool.QueryRow(ctx, `
+		SELECT user_id, created_at
+		FROM transactions
+		WHERE id = $1
+	`, id).Scan(&ownerID, &createdAt)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return Transaction{}, ErrNotFound
 		}
 		return Transaction{}, fmt.Errorf("failed to load transaction %s: %w", id, err)
 	}
-
-	var existing Transaction
-	if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-		return Transaction{}, fmt.Errorf("failed to decode transaction %s: %w", id, decodeErr)
-	}
-	if existing.UserID != userID {
+	if ownerID != userID {
 		return Transaction{}, ErrForbidden
 	}
 
@@ -153,93 +197,140 @@ func (s *FirestoreStore) Update(ctx context.Context, userID, id string, input Cr
 	if week < 1 || week > 5 {
 		week = ComputeWeekOfMonth(input.Date)
 	}
+	amountInt := int64(math.Round(input.Amount))
+	if amountInt < 1 {
+		amountInt = 1
+	}
 
-	updated := Transaction{
+	receiptID := s.resolveOwnedReceiptID(ctx, userID, input.SourceImageURL)
+
+	if _, updErr := s.pool.Exec(ctx, `
+		UPDATE transactions
+		SET type = $1,
+			amount = $2,
+			category = $3,
+			transaction_date = $4::date,
+			week = $5,
+			notes = $6,
+			source_image_url = $7,
+			ocr_confidence_score = $8,
+			receipt_id = $9
+		WHERE id = $10 AND user_id = $11
+	`,
+		string(input.Type),
+		amountInt,
+		input.Category,
+		input.Date,
+		week,
+		input.Notes,
+		input.SourceImageURL,
+		input.OCRConfidenceScore,
+		receiptID,
+		id,
+		userID,
+	); updErr != nil {
+		return Transaction{}, fmt.Errorf("failed to update transaction %s: %w", id, updErr)
+	}
+
+	return Transaction{
 		ID:                 id,
-		UserID:             existing.UserID,
+		UserID:             userID,
 		Type:               input.Type,
-		Amount:             input.Amount,
+		Amount:             float64(amountInt),
 		Category:           input.Category,
 		Date:               input.Date,
 		Week:               week,
 		Notes:              input.Notes,
 		SourceImageURL:     input.SourceImageURL,
 		OCRConfidenceScore: input.OCRConfidenceScore,
-		CreatedAt:          existing.CreatedAt,
-	}
-
-	if _, setErr := docRef.Set(ctx, updated); setErr != nil {
-		return Transaction{}, fmt.Errorf("failed to update transaction %s: %w", id, setErr)
-	}
-	return updated, nil
+		CreatedAt:          createdAt,
+	}, nil
 }
 
-// Delete removes a transaction document after verifying ownership.
-func (s *FirestoreStore) Delete(ctx context.Context, userID, id string) error {
-	if s == nil || s.client == nil {
-		return fmt.Errorf("firestore client is not initialized")
+// Delete removes a transaction row after verifying ownership.
+func (s *PostgresStore) Delete(ctx context.Context, userID, id string) error {
+	if s == nil || s.pool == nil {
+		return fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	docRef := s.client.Collection("transactions").Doc(id)
-	snap, err := docRef.Get(ctx)
+	var ownerID string
+	err := s.pool.QueryRow(ctx, `SELECT user_id FROM transactions WHERE id = $1`, id).Scan(&ownerID)
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		return fmt.Errorf("failed to load transaction %s: %w", id, err)
 	}
-
-	var existing Transaction
-	if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-		return fmt.Errorf("failed to decode transaction %s: %w", id, decodeErr)
-	}
-	if existing.UserID != userID {
+	if ownerID != userID {
 		return ErrForbidden
 	}
 
-	if _, delErr := docRef.Delete(ctx); delErr != nil {
+	if _, delErr := s.pool.Exec(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, id, userID); delErr != nil {
 		return fmt.Errorf("failed to delete transaction %s: %w", id, delErr)
 	}
 	return nil
 }
 
-// BulkDelete verifies ownership of every transaction ID and deletes all atomically using Firestore Batch Delete.
-func (s *FirestoreStore) BulkDelete(ctx context.Context, userID string, ids []string) (int, error) {
-	if s == nil || s.client == nil {
-		return 0, fmt.Errorf("firestore client is not initialized")
+// BulkDelete verifies ownership of every transaction ID and deletes all atomically in a SQL transaction.
+func (s *PostgresStore) BulkDelete(ctx context.Context, userID string, ids []string) (int, error) {
+	if s == nil || s.pool == nil {
+		return 0, fmt.Errorf("postgresql pool is not initialized")
 	}
 
-	col := s.client.Collection("transactions")
-	docRefs := make([]*firestore.DocumentRef, 0, len(ids))
-	for _, id := range ids {
-		docRefs = append(docRefs, col.Doc(id))
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin bulk delete tx: %w", err)
 	}
+	defer func() { _ = tx.Rollback(ctx) }()
 
-	snaps, err := s.client.GetAll(ctx, docRefs)
+	rows, err := tx.Query(ctx, `SELECT id, user_id FROM transactions WHERE id = ANY($1)`, ids)
 	if err != nil {
 		return 0, fmt.Errorf("failed to load transactions for bulk delete: %w", err)
 	}
 
-	for _, snap := range snaps {
-		if !snap.Exists() {
-			return 0, ErrNotFound
+	foundCount := 0
+	for rows.Next() {
+		var rowID, ownerID string
+		if scanErr := rows.Scan(&rowID, &ownerID); scanErr != nil {
+			rows.Close()
+			return 0, fmt.Errorf("failed to scan transaction ownership: %w", scanErr)
 		}
-		var existing Transaction
-		if decodeErr := snap.DataTo(&existing); decodeErr != nil {
-			return 0, fmt.Errorf("failed to decode transaction %s: %w", snap.Ref.ID, decodeErr)
-		}
-		if existing.UserID != userID {
+		if ownerID != userID {
+			rows.Close()
 			return 0, ErrForbidden
 		}
+		foundCount++
+	}
+	rowsErr := rows.Err()
+	rows.Close()
+	if rowsErr != nil {
+		return 0, fmt.Errorf("failed iterating transactions for bulk delete: %w", rowsErr)
+	}
+	if foundCount != len(ids) {
+		return 0, ErrNotFound
 	}
 
-	batch := s.client.Batch()
-	for _, ref := range docRefs {
-		batch.Delete(ref)
-	}
-	if _, commitErr := batch.Commit(ctx); commitErr != nil {
-		return 0, fmt.Errorf("failed to commit bulk delete batch: %w", commitErr)
+	tag, delErr := tx.Exec(ctx, `DELETE FROM transactions WHERE user_id = $1 AND id = ANY($2)`, userID, ids)
+	if delErr != nil {
+		return 0, fmt.Errorf("failed to bulk delete transactions: %w", delErr)
 	}
 
-	return len(docRefs), nil
+	if commitErr := tx.Commit(ctx); commitErr != nil {
+		return 0, fmt.Errorf("failed to commit bulk delete transaction: %w", commitErr)
+	}
+
+	return int(tag.RowsAffected()), nil
+}
+
+func (s *PostgresStore) resolveOwnedReceiptID(ctx context.Context, userID, sourceImageURL string) *string {
+	rid, ok := ExtractReceiptID(sourceImageURL)
+	if !ok {
+		return nil
+	}
+	var verified string
+	err := s.pool.QueryRow(ctx, `SELECT id FROM receipts WHERE id = $1 AND user_id = $2`, rid, userID).Scan(&verified)
+	if err != nil {
+		return nil
+	}
+	return &verified
 }

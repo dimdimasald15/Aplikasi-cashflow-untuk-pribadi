@@ -36,6 +36,30 @@ function extractDateInputFromISO(rawTimestamp?: string): string {
   return todayDateInput();
 }
 
+function formatOcrDraftNotes(ocrDraft: OcrReceiptResponse): string {
+  const rawNotes = ocrDraft.notes?.trim() ?? "";
+  let merchant = ocrDraft.merchant_name?.trim() ?? "";
+  if (!merchant && rawNotes.includes(" - ")) {
+    merchant = rawNotes.split(" - ")[0]?.trim() ?? "";
+  }
+
+  let formatted = rawNotes;
+  if (ocrDraft.raw_items && ocrDraft.raw_items.length > 0) {
+    const itemList = ocrDraft.raw_items
+      .map((item) => {
+        const itemName = item.name?.trim() || "Item";
+        return `${itemName} (${formatIDR(item.price)})`;
+      })
+      .join(", ");
+    formatted = merchant ? `${merchant} - ${itemList}` : itemList;
+  }
+
+  if (formatted.length > 500) {
+    return `${formatted.slice(0, 497)}...`;
+  }
+  return formatted;
+}
+
 export function TransactionForm({
   categories,
   initialData,
@@ -99,7 +123,7 @@ export function TransactionForm({
       : computeWeekOfMonth(normalizedInitialDate)
   );
   const [notes, setNotes] = useState<string>(
-    initialData?.notes ?? ocrDraft?.notes ?? ""
+    initialData?.notes ?? (ocrDraft ? formatOcrDraftNotes(ocrDraft) : "")
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
