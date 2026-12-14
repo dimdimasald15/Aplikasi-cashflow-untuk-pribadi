@@ -1,3 +1,14 @@
+const idrFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+
+// Sumber kebenaran format Rupiah (DESIGN.md): id-ID tanpa desimal, minus pakai "−".
+export function rupiah(n: number): string {
+  return idrFormatter.format(n).replace("-", "\u2212");
+}
+
 export function formatIDR(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",

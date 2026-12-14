@@ -5,9 +5,61 @@
   --foreground: #0f172a;
 }
 
+/* Design system Arus Tenang (DESIGN.md) — Tailwind v4 @theme.
+   Semua token ditambahkan lewat extend tanpa menghapus skala bawaan. */
+@theme {
+  --color-primary: #008254;
+  --color-primary-deep: #006642;
+  --color-forest: #00482f;
+  --color-on-primary: #ffffff;
+  --color-lime-hero: #9ae600;
+  --color-lime-panel: #e8fdac;
+  --color-lime-accent: #ddfa88;
+  --color-lime-ribbon: #a8ea4c;
+  --color-logo-lime: #8dc63f;
+  --color-canvas: #ffffff;
+  --color-canvas-soft: #f7f7f7;
+  --color-mint-50: #effcf8;
+  --color-mint-100: #e3faf2;
+  --color-mint-200: #b7ecda;
+  --color-hairline: #ebebec;
+  --color-hairline-strong: #d8d9da;
+  --color-ink: #000000;
+  --color-body: #3d4045;
+  --color-muted: #64666a;
+  --color-faint: #b1b3b5;
+  --color-link: #005fb9;
+  --color-info: #4b99e6;
+  --color-danger: #de2828;
+  /* Tipe transaksi (titik penanda, bukan latar teks) */
+  --color-tx-income: #008254;
+  --color-tx-expense: #3d4045;
+  --color-tx-investment: #4b99e6;
+  --color-tx-debt-in: #8dc63f;
+  --color-tx-debt-out: #64666a;
+  /* Seri grafik garis */
+  --color-chart-income: #008254;
+  --color-chart-net-income: #00482f;
+  --color-chart-expense: #3d4045;
+  --color-chart-surplus: #4b99e6;
+
+  /* Radius semantik — nama berbeda dari skala bawaan agar tidak menimpanya */
+  --radius-ctrl: 2px;
+  --radius-chip: 10px;
+  --radius-card: 8px;
+  --radius-tile: 12px;
+  --radius-panel: 16px;
+
+  --shadow-lift: 0 4px 16px rgb(100 102 106 / 0.05),
+    0 16px 40px rgb(100 102 104 / 0.05);
+  --shadow-overlay: 0 20px 25px -5px rgb(0 0 0 / 0.04),
+    0 8px 10px -6px rgb(0 0 0 / 0.04);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Font bawaan proyek: system font stack (prae-DESIGN.md) */
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

@@ -40,7 +40,7 @@ export function AppShell({
               href="/dashboard"
               className="text-base font-bold tracking-tight text-slate-900"
             >
-              Cashflow Pribadi
+              Arus Tenang
             </Link>
             <nav className="flex flex-wrap items-center gap-1 text-sm">
               {NAV_LINKS.map((item) => (

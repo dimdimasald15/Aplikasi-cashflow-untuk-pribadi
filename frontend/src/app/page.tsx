@@ -9,7 +9,8 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 interface HealthResponse {
   status: string;
   service: string;
-  firestore: string;
+  postgresql: string;
+  auth: string;
   timestamp: string;
 }
 
@@ -56,10 +57,10 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16">
       <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-          Fase 2 — Autentikasi & Kategori
+          Rilis Penuh — Cashflow, Budget, SPK & OCR
         </span>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
-          Aplikasi Cashflow Pribadi
+          Arus Tenang
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Catat dan pantau arus kas pribadi dengan autentikasi Firebase dan
@@ -131,7 +132,7 @@ export default function Home() {
                   {health?.status.toUpperCase()} ({health?.service})
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Firestore backend: {health?.firestore}
+                  PostgreSQL backend: {health?.postgresql}
                 </p>
               </>
             )}

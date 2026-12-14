@@ -1,0 +1,853 @@
+---
+version: alpha
+name: Arus Tenang
+description: Design system Arus Tenang, aplikasi cashflow pribadi berbahasa Indonesia. Diadaptasi dari analisis bahasa desain NerdWallet — satu hijau spruce dengan tangga mint di bawahnya, sudut hampir persegi, nyaris tanpa bayangan, pemisah hairline — dari halaman editorial perbandingan menjadi alat harian. Satu band hijau hanya membuka Dashboard dan Login; selebihnya permukaan putih, mint pucat, dan tabel yang rapi. Tenang berarti angka terbaca jelas tanpa alarm.
+
+colors:
+  primary: "#008254"
+  primary-deep: "#006642"
+  forest: "#00482f"
+  on-primary: "#ffffff"
+  lime-hero: "#9ae600"
+  lime-panel: "#e8fdac"
+  lime-accent: "#ddfa88"
+  lime-ribbon: "#a8ea4c"
+  logo-lime: "#8dc63f"
+  canvas: "#ffffff"
+  canvas-soft: "#f7f7f7"
+  mint-50: "#effcf8"
+  mint-100: "#e3faf2"
+  mint-200: "#b7ecda"
+  hairline: "#ebebec"
+  hairline-strong: "#d8d9da"
+  ink: "#000000"
+  body: "#3d4045"
+  muted: "#64666a"
+  faint: "#b1b3b5"
+  link: "#005fb9"
+  info: "#4b99e6"
+  error: "#de2828"
+  # Tipe transaksi (titik penanda, bukan latar teks)
+  type-income: "#008254"
+  type-expense: "#3d4045"
+  type-investment: "#4b99e6"
+  type-debt-in: "#8dc63f"
+  type-debt-out: "#64666a"
+  # Seri grafik garis
+  chart-income: "#008254"
+  chart-net-income: "#00482f"
+  chart-expense: "#3d4045"
+  chart-surplus: "#4b99e6"
+
+typography:
+  display-xl:
+    fontFamily: inherit
+    fontSize: 52px
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: 0
+  display-lg:
+    fontFamily: inherit
+    fontSize: 40px
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: 0
+  heading-1:
+    fontFamily: inherit
+    fontSize: 36px
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: 0
+  heading-2:
+    fontFamily: inherit
+    fontSize: 28px
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: 0
+  heading-3:
+    fontFamily: inherit
+    fontSize: 20px
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: 0
+  heading-4:
+    fontFamily: inherit
+    fontSize: 20px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: 0
+  stat-hero:
+    fontFamily: inherit
+    fontSize: 40px
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: 0
+    fontFeature: tnum
+  stat-value:
+    fontFamily: inherit
+    fontSize: 24px
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: 0
+    fontFeature: tnum
+  amount:
+    fontFamily: inherit
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: 0
+    fontFeature: tnum
+  body-lg:
+    fontFamily: inherit
+    fontSize: 18px
+    fontWeight: 300
+    lineHeight: 1.5
+    letterSpacing: 0
+  body-md:
+    fontFamily: inherit
+    fontSize: 16px
+    fontWeight: 300
+    lineHeight: 1.5
+    letterSpacing: 0
+  body-sm:
+    fontFamily: inherit
+    fontSize: 14px
+    fontWeight: 300
+    lineHeight: 1.5
+    letterSpacing: 0
+  ui-label:
+    fontFamily: inherit
+    fontSize: 14px
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: 0
+  ui-sm:
+    fontFamily: inherit
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: 0
+  caption:
+    fontFamily: inherit
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: 0
+  eyebrow:
+    fontFamily: inherit
+    fontSize: 12px
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: 0
+  micro:
+    fontFamily: inherit
+    fontSize: 11px
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: 0
+
+rounded:
+  none: 0px
+  xxs: 1px
+  xs: 2px
+  sm: 4px
+  md: 6px
+  lg: 8px
+  xl: 10px
+  xxl: 12px
+  xxxl: 16px
+  tooltip: 20px
+  full: 9999px
+
+spacing:
+  xxs: 4px
+  xs: 8px
+  sm: 12px
+  md: 16px
+  lg: 20px
+  xl: 24px
+  xxl: 32px
+  section: 40px
+
+components:
+  nav-bar:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ui-label}"
+    borderColor: "{colors.hairline}"
+
+  logo-wordmark:
+    textColor: "{colors.primary}"
+    typography: "{typography.heading-4}"
+
+  sidebar-row:
+    description: "Baris navigasi sidebar desktop. Aktif: wash mint-50, teks primary, garis indikator 3px di tepi kiri."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.body}"
+    typography: "{typography.ui-label}"
+    activeBackgroundColor: "{colors.mint-50}"
+    activeTextColor: "{colors.primary}"
+    activeIndicator: "{colors.primary}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.sm} {spacing.md}"
+
+  bottom-tab-bar:
+    description: "Navigasi mobile (< 768px). Lima slot; slot tengah adalah icon-circle-active untuk Tambah transaksi."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.muted}"
+    activeTextColor: "{colors.primary}"
+    typography: "{typography.micro}"
+    borderColor: "{colors.hairline}"
+
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.xs}"
+    padding: "{spacing.md}"
+    hoverBackgroundColor: "{colors.primary-deep}"
+    pressedBackgroundColor: "{colors.forest}"
+
+  button-secondary:
+    backgroundColor: "{colors.canvas-soft}"
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.xs}"
+    padding: "{spacing.md}"
+
+  button-outline:
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.hairline-strong}"
+
+  button-danger:
+    description: "Hapus transaksi, kategori, anggaran, atau nota. Satu-satunya tombol berwarna error; selalu bentuk outline."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.error}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.error}"
+
+  field-container:
+    description: "Pembungkus input form. Chrome (border, radius) ada di sini, bukan di input."
+    backgroundColor: "{colors.canvas}"
+    borderColor: "{colors.hairline-strong}"
+    focusBorderColor: "{colors.primary}"
+    errorBorderColor: "{colors.error}"
+    rounded: "{rounded.xs}"
+    padding: "{spacing.sm} {spacing.md}"
+
+  text-input:
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
+
+  balance-band:
+    description: "Band hijau Dashboard: gradien horizontal forest (kiri, tempat teks) ke primary (kanan). Memuat eyebrow SALDO KAS, stat-hero, dan baris stat-chip-light. Hanya di Dashboard dan Login."
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.body-md}"
+    padding: "{spacing.xxl}"
+
+  stat-chip-light:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.muted}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.sm} {spacing.md}"
+
+  stat-block-dark:
+    backgroundColor: "{colors.primary-deep}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.stat-value}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.md}"
+
+  insight-panel:
+    description: "Smart Insights. Pita lime-panel dengan label awalan panah; memuat stat-block-dark dan stat-chip-light."
+    backgroundColor: "{colors.lime-panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
+
+  card:
+    description: "Kartu generik (grafik, form, daftar)."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    borderColor: "{colors.hairline-strong}"
+    padding: "{spacing.xl}"
+
+  section-panel-mint:
+    backgroundColor: "{colors.mint-50}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xxxl}"
+    padding: "{spacing.xl}"
+
+  type-chip:
+    description: "Penanda tipe transaksi: titik 8px warna tipe + label."
+    backgroundColor: "{colors.mint-50}"
+    textColor: "{colors.forest}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.xl}"
+    padding: "4px 10px"
+
+  ocr-chip:
+    description: "Label 'Diisi dari struk' di samping field hasil OCR."
+    backgroundColor: "{colors.lime-panel}"
+    textColor: "{colors.forest}"
+    typography: "{typography.eyebrow}"
+    rounded: "{rounded.xl}"
+    padding: "4px 10px"
+
+  transaction-row:
+    description: "Baris transaksi: tanggal | kategori (titik warna + nama + type-chip) | catatan | nominal | aksi. Pemisah hairline, tanpa garis vertikal."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    amountTypography: "{typography.amount}"
+    rowBorder: "{colors.hairline}"
+    padding: "{spacing.sm} {spacing.md}"
+
+  category-card:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.xxl}"
+    borderColor: "{colors.hairline-strong}"
+    padding: "{spacing.lg}"
+
+  toggle-switch:
+    description: "Toggle is_default. On = primary, Off = hairline-strong. Label UI: 'Bisa diubah' / 'Terkunci'."
+    backgroundColor: "{colors.hairline-strong}"
+    activeBackgroundColor: "{colors.primary}"
+    knobColor: "{colors.canvas}"
+    rounded: "{rounded.full}"
+
+  budget-card:
+    description: "Adaptasi rate-card: nama kategori, bulan, bar realisasi, dua baris angka (Terpakai / Batas)."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.xxl}"
+    borderColor: "{colors.hairline-strong}"
+    padding: "{spacing.lg}"
+
+  progress-bar:
+    description: "Track mint-100, isi primary. Lewat 100% isi menjadi error pada bagian yang melebihi batas."
+    backgroundColor: "{colors.mint-100}"
+    fillColor: "{colors.primary}"
+    overflowColor: "{colors.error}"
+    rounded: "{rounded.full}"
+
+  verdict-beli:
+    backgroundColor: "{colors.primary-deep}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.display-lg}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
+
+  verdict-hold:
+    description: "HOLD DULU bukan error: permukaan netral, tanpa merah."
+    backgroundColor: "{colors.canvas-soft}"
+    textColor: "{colors.ink}"
+    typography: "{typography.display-lg}"
+    rounded: "{rounded.lg}"
+    borderColor: "{colors.hairline-strong}"
+    padding: "{spacing.xl}"
+
+  score-row:
+    description: "Satu indikator SPK: label caption, bobot (muted), progress-bar, skor 0-100."
+    textColor: "{colors.ink}"
+    typography: "{typography.ui-sm}"
+
+  segmented-urgency:
+    description: "Pemilih urgensi 1-5: lima kotak. Terpilih: primary + on-primary."
+    backgroundColor: "{colors.canvas}"
+    borderColor: "{colors.hairline-strong}"
+    activeBackgroundColor: "{colors.primary}"
+    activeTextColor: "{colors.on-primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.xs}"
+
+  pivot-header:
+    backgroundColor: "{colors.canvas-soft}"
+    textColor: "{colors.muted}"
+    typography: "{typography.eyebrow}"
+    padding: "{spacing.sm} {spacing.md}"
+  pivot-group-row:
+    backgroundColor: "{colors.mint-50}"
+    textColor: "{colors.forest}"
+    typography: "{typography.ui-label}"
+  pivot-key-row:
+    description: "Surplus / Defisit dan Saldo: latar mint-100, angka weight 700."
+    backgroundColor: "{colors.mint-100}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ui-label}"
+  pivot-cell:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.body}"
+    typography: "{typography.amount}"
+    rowBorder: "{colors.hairline}"
+    padding: "{spacing.sm} {spacing.md}"
+
+  period-switcher:
+    description: "Pemilih bulan/tahun: carousel-control (panah) mengapit label periode."
+    backgroundColor: "{colors.mint-50}"
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.full}"
+
+  icon-circle-active:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.full}"
+  icon-circle-inactive:
+    backgroundColor: "{colors.mint-50}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+
+  dropzone:
+    description: "Area unggah struk. Satu-satunya elemen bergaris putus-putus."
+    backgroundColor: "{colors.mint-50}"
+    borderColor: "{colors.primary}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xxl}"
+
+  modal-card:
+    description: "Dialog dan Preview Nota. Elevation level 4."
+    backgroundColor: "{colors.canvas}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
+
+  toast:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.lg}"
+    borderColor: "{colors.hairline-strong}"
+    padding: "{spacing.sm} {spacing.lg}"
+
+  empty-state:
+    backgroundColor: "{colors.canvas-soft}"
+    textColor: "{colors.body}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xxl}"
+
+  auth-card:
+    backgroundColor: "{colors.canvas}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
+
+  accordion-row:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+
+  link-inline:
+    textColor: "{colors.link}"
+    typography: "{typography.body-sm}"
+  link-green:
+    textColor: "{colors.primary}"
+    typography: "{typography.body-sm}"
+
+  eyebrow-label:
+    textColor: "{colors.muted}"
+    typography: "{typography.eyebrow}"
+---
+
+## Ringkasan
+
+Arus Tenang mewarisi bahasa visual NerdWallet: satu hijau spruce, tangga mint, sudut hampir persegi, tanpa bayangan, dan pemisah hairline. Bedanya ada di pekerjaan yang dilakukan. NerdWallet membandingkan produk di halaman editorial; Arus Tenang dipakai setiap hari untuk mencatat, mengecek saldo, dan memutuskan. Jadi ritme "band hijau lalu dokumen putih yang panjang" dipersempit: band hijau hanya membuka **Dashboard** dan **Login**, dan semua halaman lain langsung berupa kanvas putih dengan tabel, kartu, dan panel mint.
+
+Nama dan nada produk menentukan sisanya. "Tenang" artinya angka dibaca tanpa alarm: tidak ada merah untuk defisit, tidak ada animasi yang berteriak, dan keputusan "HOLD DULU" tampil netral, bukan sebagai kegagalan. Merah (`{colors.error}`) hanya muncul pada tiga hal: validasi form, aksi hapus, dan anggaran yang terlampaui.
+
+**Ciri utama:**
+- Satu hijau, `{colors.primary}`, mengisi setiap aksi dan status aktif.
+- Tangga mint (`{colors.mint-50}` → `{colors.mint-100}` → `{colors.mint-200}`) membawa permukaan terluas dan menggantikan elevasi.
+- Kontrol berradius 2px, kartu 8px; hanya panel dekoratif yang mencapai 16px.
+- Hampir tanpa bayangan. Pemisahan lewat hairline dan wash mint.
+- Keluarga lime menjadi emphasis di tempat hijau tidak terbaca (di atas band hijau) dan untuk panel Smart Insights.
+- Seluruh angka Rupiah memakai angka tabular supaya kolom lurus.
+- Hanya tema terang di v1. Mode gelap belum dirancang.
+
+> Dokumen ini diadaptasi dari analisis bahasa desain NerdWallet sebagai referensi gaya. Arus Tenang tidak berafiliasi dengan NerdWallet dan tidak memakai logo atau namanya. Font frontend tidak diubah (lihat bagian Tipografi). Wordmark dan marka Arus Tenang harus orisinal.
+
+## Identitas Merek
+
+- **Nama:** Arus Tenang. Arus = arus kas; Tenang = tidak panik soal uang.
+- **Wordmark:** "Arus Tenang" dalam `{colors.primary}` pada `{typography.heading-4}` (bobot 500, font proyek), didahului marka kecil berwarna `{colors.logo-lime}`. Saran marka: dua lengkung landai (gelombang tenang) dalam kotak 24px. Marka lime muncul kecil di setiap halaman dan tidak dipakai untuk hal lain.
+- **`{colors.lime-hero}`** hanya dipakai satu kali: tulisan "Arus Tenang" pada band Login. Tidak dipakai untuk menyorot kata dalam headline.
+- **Tagline (usulan):** "Arus kas pribadi, tanpa panik."
+
+### Suara dan salinan
+
+- Bahasa Indonesia, memakai "kamu", kalimat biasa (sentence case), kata kerja aktif.
+- Tombol menyebut hasilnya: "Simpan transaksi", bukan "Submit". Nama aksi dipertahankan sepanjang alur: tombol "Simpan transaksi" menghasilkan toast "Transaksi disimpan".
+- Galat menjelaskan apa yang salah dan cara memperbaikinya, tanpa permintaan maaf: "Nominal harus lebih dari Rp 0."
+- Keadaan kosong adalah ajakan bertindak: "Belum ada transaksi bulan ini. Catat yang pertama atau scan struk."
+- Istilah dari spesifikasi tetap dipakai apa adanya: `BELI`, `HOLD DULU`, Saldo Kas, Free Cashflow, Piutang, Hutang.
+- Alasan SPK ditulis datar dan faktual: "Free cashflow bulan ini Rp 0 atau kurang, jadi pembelian ini ditunda dulu."
+
+## Warna
+
+### Merek dan aksen
+
+- **Spruce** (`{colors.primary}` #008254): setiap tombol primer, tab/menu aktif, isi progress-bar, tautan hijau, dan garis Total Income.
+- **Deep Spruce** (`{colors.primary-deep}` #006642): `{stat-block-dark}`, `{verdict-beli}`, dan hover tombol primer.
+- **Forest** (`{colors.forest}` #00482f): ujung gelap gradien `{balance-band}`, state pressed, dan **warna teks kecil di atas mint/lime**.
+- **Lime** (`{colors.lime-panel}`, `{colors.lime-accent}`, `{colors.lime-ribbon}`, `{colors.logo-lime}`, `{colors.lime-hero}`): emphasis. Lime tidak boleh jadi warna teks di atas putih.
+
+### Permukaan
+
+- **Canvas** (`{colors.canvas}`): halaman, nav, kartu. **Soft Canvas** (`{colors.canvas-soft}`): latar area kerja panjang, header tabel, tombol sekunder, `{verdict-hold}`.
+- **Mint 50 / 100 / 200**: panel seksi, menu aktif, track progress, header grup pivot. Mint menggantikan bayangan.
+- **Hairline** (`{colors.hairline}`): pemisah baris. **Strong Hairline** (`{colors.hairline-strong}`): border kartu, field, tombol outline.
+
+### Teks
+
+`{colors.ink}` untuk judul dan nominal utama; `{colors.body}` untuk teks berjalan; `{colors.muted}` untuk caption dan eyebrow; `{colors.faint}` hanya untuk metadata dekoratif dan elemen disabled.
+
+### Semantik
+
+- `{colors.link}`: tautan referensi, selalu bergaris bawah. `{colors.primary}`: navigasi yang diikuti pembaca. Jangan dipertukarkan.
+- `{colors.info}`: tanda informasi pendukung dan seri grafik.
+- `{colors.error}`: validasi form, aksi hapus, dan bagian anggaran yang melampaui batas. Tidak dipakai untuk saldo negatif, defisit, atau `HOLD DULU`.
+
+### Warna tipe transaksi
+
+Tipe dikenali dari **titik 8px + label teks + tanda +/−**, bukan dari warna saja.
+
+| Tipe | Token | Hex | Tanda nominal |
+|---|---|---|---|
+| `INCOME` | `type-income` | #008254 | + (teks `{colors.primary}`) |
+| `EXPENSE` | `type-expense` | #3d4045 | − (teks `{colors.ink}`) |
+| `INVESTMENT` | `type-investment` | #4b99e6 | − |
+| `DEBT_IN` | `type-debt-in` | #8dc63f | + |
+| `DEBT_OUT` | `type-debt-out` | #64666a | − |
+
+Pengeluaran sengaja tidak merah: pengeluaran adalah aktivitas normal, bukan kesalahan.
+
+### Warna kategori (`color_code`)
+
+Pemilih warna pada Category Manager dibatasi 10 swatch dari sistem ini, bukan color picker bebas:
+`#008254` · `#00482f` · `#4b99e6` · `#005fb9` · `#8dc63f` · `#a8ea4c` · `#64666a` · `#3d4045` · `#b7ecda` · `#9ae600`
+
+Warna awal untuk kategori seed:
+
+| Kategori | Tipe | `color_code` |
+|---|---|---|
+| Salary | INCOME | #008254 |
+| Jatah Ortu | EXPENSE | #00482f |
+| Bensin | EXPENSE | #4b99e6 |
+| Pulsa & Kuota | EXPENSE | #8dc63f |
+| Cicil Emas | INVESTMENT | #005fb9 |
+| Hutang | DEBT_IN | #a8ea4c |
+| Piutang | DEBT_OUT | #64666a |
+
+### Kontras (dihitung terhadap WCAG)
+
+| Kombinasi | Rasio | Aturan pakai |
+|---|---|---|
+| Putih di atas `primary` | 4,86 | Aman untuk teks tombol dan band (≥ 14px bold) |
+| Putih di atas `primary-deep` / `forest` | 7,05 / 10,67 | Aman semua ukuran |
+| `primary` di atas putih | 4,86 | Aman untuk teks dan tautan |
+| `primary` di atas `mint-100` / `lime-panel` | 4,45 / 4,41 | Di bawah 4,5. **Untuk teks kecil (< 18px) pakai `forest` (~10:1)** |
+| `muted` di atas putih / `canvas-soft` | 5,75 / 5,37 | Aman |
+| `info` di atas putih | 3,0 | Hanya untuk garis grafik dan ikon, bukan teks |
+| `logo-lime` di atas putih | 2,04 | Hanya sebagai isi (titik, irisan), selalu disertai label |
+| `faint` di atas putih | 2,1 | Hanya dekoratif atau disabled |
+
+## Tipografi
+
+**Font tidak diubah.** Arus Tenang memakai font yang sudah dipakai frontend saat ini. Tidak ada pemasangan font baru, tidak ada perubahan `next/font`, dan token tipografi di front matter memakai `fontFamily: inherit`. Yang diambil dari sistem ini hanyalah **skala** (ukuran, bobot, tinggi baris) dan **aturan pemakaian**.
+
+Hierarki dibawa oleh kontras bobot: teks berjalan ringan (300), judul dan label tebal (700). Jika font proyek tidak memuat bobot 300, pakai 400 untuk teks berjalan dan pertahankan 700 untuk judul agar jarak bobotnya tetap terasa. Angka pada tabel dan daftar memakai `{typography.amount}` (500) karena angka tipis sulit dipindai dan bukan teks berjalan. Verifikasi di browser bahwa angka font proyek tabular (kolom nominal lurus); jika tidak, tambahkan `font-feature-settings: "tnum"`.
+
+| Token | Ukuran | Bobot | Pemakaian |
+|---|---|---|---|
+| `display-xl` | 52px | 700 | Headline Login |
+| `display-lg` | 40px | 700 | Kata putusan SPK (`BELI` / `HOLD DULU`) |
+| `stat-hero` | 40px | 700 | Saldo Kas di `{balance-band}` |
+| `heading-1` | 36px | 700 | Cadangan, jarang dipakai |
+| `heading-2` | 28px | 700 | Judul halaman (Transaksi, Anggaran, dst.) |
+| `stat-value` | 24px | 700 | Angka ringkasan di chip/panel |
+| `heading-3` | 20px | 700 | Judul kartu |
+| `heading-4` | 20px | 500 | Wordmark, sub-judul ringan |
+| `body-lg` / `body-md` / `body-sm` | 18/16/14px | 300 | Paragraf, isi tabel |
+| `amount` | 14px | 500 | Nominal di tabel dan daftar |
+| `ui-label` | 14px | 700 | Tombol, nav, label tab |
+| `ui-sm` | 13px | 500 | Teks antarmuka padat |
+| `caption` | 12px | 500 | Label field, label di atas angka, catatan |
+| `eyebrow` | 12px | 700 | Label seksi (huruf kapital) |
+| `micro` | 11px | 500 | Label tab bawah, teks kecil |
+
+### Aturan angka Rupiah
+
+- Format `id-ID`: `Rp 1.250.000` (titik ribuan, tanpa desimal). Nominal disimpan `BIGINT`, jadi tampilkan utuh tanpa pembulatan.
+- Selalu `font-variant-numeric: tabular-nums` (`tabular-nums` di Tailwind) dan rata kanan pada kolom angka.
+- Nilai negatif memakai tanda minus (`−Rp 350.000`) dalam `{colors.ink}`; tanpa merah dan tanpa tanda kurung.
+- Setiap angka perbandingan punya label `{typography.caption}` di atasnya dalam `{colors.body}`, bukan inline.
+- Label minggu: `Minggu ke-1` … `Minggu ke-5`.
+- Huruf kapital hanya untuk `{typography.eyebrow}` dan teks tombol (lewat CSS `text-transform`; teks di markup tetap sentence case).
+
+## Layout
+
+### Spasi
+
+Unit dasar 8px. Token: `xxs` 4 · `xs` 8 · `sm` 12 · `md` 16 · `lg` 20 · `xl` 24 · `xxl` 32 · `section` 40. Padding kontrol seragam `{spacing.md}` (16px) pada tombol primer dan sekunder; `{button-outline}` dan `{button-danger}` memakai `8px 16px`. Rapat di dalam komponen, lapang di antara komponen.
+
+### Kerangka aplikasi
+
+```
+Desktop (≥ 1024px)
+┌───────────┬────────────────────────────────────────────┐
+│ ◆ Arus    │ balance-band: SALDO KAS   Rp 12.450.000    │
+│   Tenang  │   [Free Cashflow] [Income] [Expense] [Invest]│
+│           ├────────────────────────────────────────────┤
+│ Dashboard │ period-switcher   ‹ Des 2026 ›    [2026 ▾] │
+│ Transaksi │ insight-panel (lime-panel)                 │
+│ Kategori  │ ┌ line graph (2/3) ───┐ ┌ donut (1/3) ────┐ │
+│ Anggaran  │ └─────────────────────┘ └─────────────────┘ │
+│ SPK       │ pivot table Jan–Des (scroll horizontal)    │
+└───────────┴────────────────────────────────────────────┘
+
+Mobile (< 768px)
+┌──────────────────────────┐
+│ ◆ Arus Tenang      [•••] │  nav-bar
+├──────────────────────────┤
+│ balance-band (ringkas)   │
+│ konten satu kolom        │
+├──────────────────────────┤
+│ Dash Trans  (+)  Angg SPK│  bottom-tab-bar
+└──────────────────────────┘
+```
+
+- Kontainer konten maksimum ±1200px; sidebar 240px.
+- Halaman selain Dashboard dibuka dengan kepala biasa di kanvas putih: `{eyebrow-label}`, judul `{typography.heading-2}`, dan satu aksi utama di kanan.
+- `{balance-band}` tidak diperpanjang ke bagian tubuh halaman dan tidak dipakai sebagai latar kartu.
+- Kategori dan Saldo Awal (`initial_balance`) diakses dari menu pengguna di nav-bar; Saldo Awal juga bisa diubah dari kartu pengaturan di Dashboard.
+
+### Breakpoint dan pelipatan
+
+| Nama | Lebar | Perubahan |
+|---|---|---|
+| Ponsel kecil | < 425px | Satu kolom; tabel jadi kartu bertumpuk; nav = wordmark + menu |
+| Ponsel | 425–599px | Satu kolom; grid spesifikasi satu per baris |
+| Ponsel besar | 600–767px | Chip ringkasan dua kolom; kolom tabel mulai berkurang |
+| Tablet | 768–1023px | Sidebar menciut jadi ikon; bottom-tab-bar hilang |
+| Laptop | 1024–1279px | Sidebar penuh, gutter rapat |
+| Desktop | ≥ 1280px | Lebar kontainer penuh |
+
+- **`{transaction-row}` di ponsel** menjadi kartu: baris 1 kategori + nominal, baris 2 tanggal + catatan (dipotong satu baris), aksi di menu "•••".
+- **Pivot table tidak dilipat jadi kartu.** Kolom pertama (nama baris) dibuat sticky dengan garis `{colors.hairline-strong}` di kanannya, sisanya scroll horizontal.
+- Donut dan line graph bertumpuk vertikal di bawah 1024px.
+
+### Target sentuh
+
+Tombol terisi dan item bottom-tab ≥ 44×44px. `{button-outline}` (8px 16px) dan tombol ikon kecil harus memperluas area sentuh ke 44px pada lebar ponsel. Segmen urgensi SPK 44px per kotak.
+
+## Elevasi dan Kedalaman
+
+| Level | Perlakuan | Dipakai pada |
+|---|---|---|
+| 0 | Datar di `{colors.canvas}` | Isi halaman, baris tabel, judul |
+| 1 | Garis `{colors.hairline}` 1px | Pemisah baris, garis atas bottom-tab-bar |
+| 2 | Border `{colors.hairline-strong}` 1px | `{card}`, `{budget-card}`, `{category-card}`, `{button-outline}`, field |
+| 3 | `0 4px 16px rgb(100 102 106 / .05), 0 16px 40px rgb(100 102 104 / .05)` | `{button-primary}` |
+| 4 | `0 20px 25px -5px rgb(0 0 0 / .04), 0 8px 10px -6px rgb(0 0 0 / .04)` | `{modal-card}`, Preview Nota, menu dropdown, `{toast}` |
+
+Kedalaman utama datang dari blok warna: band hijau (satu-satunya bidang jenuh), tangga mint, dan panel lime. Ilustrasi (keadaan kosong, Login) berupa vektor datar tanpa bayangan.
+
+## Bentuk
+
+| Token | Nilai | Dipakai pada |
+|---|---|---|
+| `none` | 0 | `{text-input}`, tepi tabel |
+| `xs` | 2px | Tombol primer/sekunder, `{field-container}`, `{segmented-urgency}` |
+| `sm` | 4px | `{sidebar-row}`, blok kecil |
+| `lg` | 8px | `{card}`, `{button-outline}`, `{button-danger}`, `{insight-panel}`, `{stat-block-dark}`, `{stat-chip-light}`, `{verdict-beli}`, `{verdict-hold}`, `{modal-card}`, `{toast}`, `{dropzone}` |
+| `xl` | 10px | `{type-chip}`, `{ocr-chip}` |
+| `xxl` | 12px | `{category-card}`, `{budget-card}` |
+| `xxxl` | 16px | `{section-panel-mint}` |
+| `tooltip` | 20px | Popover bantuan ("?") saja |
+| `full` | 9999px | `{icon-circle-active}`, `{toggle-switch}`, `{progress-bar}`, avatar |
+
+Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
+
+## Komponen
+
+### Tombol
+
+- **`{button-primary}`**: aksi utama ("Simpan transaksi", "Hitung", "Scan struk"). Hover `{colors.primary-deep}`, pressed `{colors.forest}`. Satu tombol primer per area.
+- **`{button-secondary}`**: pasangan tenang ("Batal", "Impor CSV").
+- **`{button-outline}`**: utilitas ringkas ("Ekspor CSV", filter, tombol periode).
+- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal.
+- Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan.
+
+### Form
+
+- **`{field-container}`** membungkus `{text-input}`. Label `{typography.caption}` di atas field. Fokus: border `{colors.primary}` 2px. Galat: border `{colors.error}` + pesan caption `{colors.error}` di bawah field yang menyebut cara memperbaikinya.
+- Input nominal: awalan "Rp" di dalam container, rata kanan, `tabular-nums`, pemisah ribuan otomatis saat mengetik.
+- Field yang terisi dari OCR diberi `{ocr-chip}` "Diisi dari struk"; tetap bisa diedit dan chip hilang setelah diedit manual.
+- Catatan: batas 500 karakter, penghitung karakter `{colors.muted}` muncul saat > 400.
+
+### Navigasi
+
+- **`{sidebar-row}`** (desktop) dan **`{bottom-tab-bar}`** (mobile). Item aktif memakai `{colors.primary}`.
+- Tombol "+" Tambah transaksi di tengah tab bar memakai `{icon-circle-active}` 48px.
+- **`{period-switcher}`**: panah mint-50 berbentuk lingkaran mengapit label periode; dropdown tahun memakai `{button-outline}`.
+
+### Ringkasan dan insight
+
+- **`{balance-band}`**: eyebrow "SALDO KAS", `{typography.stat-hero}` putih, di bawahnya baris `{stat-chip-light}` (Free Cashflow bulan ini, Total Income, Total Expenses, Investment). Label caption di atas angka.
+- **`{insight-panel}`**: label berawalan panah "→ Insight bulan ini", teks `{typography.body-md}`, `{stat-block-dark}` untuk angka utama (mis. rasio tabungan/investasi) dan `{stat-chip-light}` untuk pembandingnya (kategori terbesar, naik/turun vs bulan lalu). Isinya deterministik, bukan AI.
+
+### Transaksi
+
+- **`{transaction-row}`**: tanggal `{colors.muted}`, kategori dengan titik warna `color_code` dan `{type-chip}`, catatan satu baris, nominal `{typography.amount}` rata kanan dengan tanda +/−. Transaksi ber-nota menampilkan ikon nota 16px yang membuka Preview Nota.
+- Mode pilih massal: checkbox muncul di kiri baris; bilah aksi menempel di atas daftar ("3 dipilih · Unduh nota · Hapus").
+- Filter tipe dan periode memakai `{button-outline}` dan `{type-chip}` yang bisa dipilih.
+
+### Kategori
+
+- **`{category-card}`**: swatch warna, nama, `{type-chip}`, `{toggle-switch}` berlabel "Bisa diubah" (On = `is_default: true`) atau "Terkunci" (Off).
+- Saat terkunci, tombol Ubah dan Hapus nonaktif dan menampilkan tooltip: "Kategori terkunci. Aktifkan 'Bisa diubah' untuk mengedit atau menghapus."
+- Kalimat konfirmasi saat mengubah nama/tipe: "Transaksi dengan kategori ini ikut diperbarui."
+
+### Anggaran
+
+- **`{budget-card}`**: nama kategori, `{progress-bar}`, baris "Terpakai" dan "Batas" (label caption di atas angka `{typography.stat-value}`).
+- Di bawah 100%: isi `{colors.primary}`. Melampaui 100%: bagian lebihnya `{colors.error}` dan muncul teks "Melebihi batas Rp …" — selalu disertai teks, bukan warna saja.
+
+### SPK Barang Tersier
+
+- Form: nama barang, harga, `{segmented-urgency}` 1–5 (label ujung: "Bisa ditunda" / "Mendesak").
+- Hasil: `{verdict-beli}` atau `{verdict-hold}` dengan kata putusan `{typography.display-lg}`, lalu empat `{score-row}` (Rasio harga vs free cashflow 35%, Rasio tabungan/investasi 25%, Urgensi 20%, Buffer sisa kas 20%) dan skor total S.
+- Bila terkena Hard Rule, daftar aturan yang terkena ditampilkan di bawah kata putusan dalam bahasa Indonesia; skor tetap ditampilkan sebagai informasi.
+- Putusan hanya menampilkan satu kartu hasil per evaluasi; evaluasi baru menggantikan yang lama.
+
+### Dashboard visual
+
+- **Line graph (Recharts):** `type="monotone"`, `strokeWidth` 2.5, titik hanya saat hover. Empat seri: Total Income `{colors.chart-income}` (solid), Net Income `{colors.chart-net-income}` (putus-putus), Total Expenses `{colors.chart-expense}` (solid), Surplus/Defisit `{colors.chart-surplus}` (solid). Perbedaan gaya garis menjaga keterbacaan walau dua warna sama-sama hijau/gelap. Grid horizontal saja dengan `{colors.hairline}`; sumbu `{typography.caption}` `{colors.muted}`; legenda selalu tampil.
+- **Donut (Recharts):** irisan memakai `color_code` kategori, celah putih 2px antar irisan, legenda berisi nama + persen + nominal (jangan bergantung warna saja). Tengah donut: total pengeluaran periode.
+- **Tooltip grafik:** `{colors.canvas}`, border `{colors.hairline-strong}`, radius 8px, `{typography.caption}`.
+- **Pivot table:** header `{pivot-header}`; grup (INCOME, EXPENSE, INVESTMENT, DEBT_IN, DEBT_OUT) dengan `{pivot-group-row}`; baris kunci Surplus/Defisit dan Saldo dengan `{pivot-key-row}`; sel `{pivot-cell}` rata kanan; kolom Total dengan bobot 700.
+
+### OCR dan Preview Nota
+
+- Alur: `{dropzone}` ("Seret foto struk ke sini atau pilih file · JPG, PNG, WebP, maks 2 MB") → status memproses (kerangka abu `{colors.hairline}` + "Membaca struk…") → `TransactionForm` terisi dengan `{ocr-chip}` pada field terisi.
+- Galat unggah menyebut penyebab: "Ukuran file 3,4 MB. Maksimum 2 MB."
+- **`{modal-card}` Preview Nota:** toolbar `{icon-circle-inactive}` berurutan: Perbesar, Perkecil, Atur ulang, Putar 90°, Buka di tab baru, Unduh nota. Latar area gambar `{colors.canvas-soft}`. Setiap tombol ikon punya label aksesibel dan tooltip.
+- Unduh massal nota (`.zip`) ada di bilah aksi mode pilih massal.
+
+### Keadaan umum
+
+- **`{empty-state}`:** ilustrasi vektor datar 64px, satu kalimat, satu `{button-primary}`.
+- **`{toast}`:** kiri bawah desktop, atas pada ponsel; hilang dalam 4 detik, bisa ditutup. Kata kerja mengikuti tombol ("Transaksi disimpan").
+- **`{auth-card}`:** Login/Register di atas `{balance-band}` yang memuat wordmark (tulisan "Arus Tenang" dalam `{colors.lime-hero}`) dan tagline; tombol "Masuk dengan Google" memakai `{button-outline}`, "Masuk" memakai `{button-primary}`.
+
+## Interaksi dan Aksesibilitas
+
+- **Fokus:** semua kontrol interaktif punya ring 2px `{colors.primary}` dengan offset 2px. Pada latar hijau ringnya putih.
+- **Gerak:** hanya untuk menjelaskan perubahan, 150ms ease-out (hover, buka/tutup, toast). Satu gerak halaman: isi `{progress-bar}` tumbuh sekali saat dimuat. Hormati `prefers-reduced-motion`.
+- **Warna bukan satu-satunya sinyal:** tipe transaksi (titik + label + tanda), anggaran terlampaui (teks), irisan donut (legenda).
+- **Tabel:** `<th scope>` benar, kolom nominal rata kanan, dan pivot table dapat discroll dengan keyboard.
+- **Ikon:** semua tombol ikon punya `aria-label` berbahasa Indonesia.
+- **Kontras:** ikuti tabel kontras di atas; teks kecil di atas mint/lime memakai `{colors.forest}`.
+
+## Implementasi (Tailwind + Next.js)
+
+`frontend/tailwind.config.ts` (Tailwind v3; pada v4 pindahkan nilai yang sama ke `@theme`):
+
+```ts
+import type { Config } from "tailwindcss";
+
+export default {
+  content: ["./src/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        primary: { DEFAULT: "#008254", deep: "#006642" },
+        forest: "#00482f",
+        lime: { hero: "#9ae600", panel: "#e8fdac", accent: "#ddfa88", ribbon: "#a8ea4c", logo: "#8dc63f" },
+        canvas: { DEFAULT: "#ffffff", soft: "#f7f7f7" },
+        mint: { 50: "#effcf8", 100: "#e3faf2", 200: "#b7ecda" },
+        hairline: { DEFAULT: "#ebebec", strong: "#d8d9da" },
+        ink: "#000000", body: "#3d4045", muted: "#64666a", faint: "#b1b3b5",
+        link: "#005fb9", info: "#4b99e6", danger: "#de2828",
+        tx: { income: "#008254", expense: "#3d4045", investment: "#4b99e6", "debt-in": "#8dc63f", "debt-out": "#64666a" },
+      },
+      // Nama semantik agar tidak bentrok dengan rounded-sm/lg bawaan Tailwind
+      borderRadius: { ctrl: "2px", chip: "10px", card: "8px", tile: "12px", panel: "16px" },
+      boxShadow: {
+        lift: "0 4px 16px rgb(100 102 106 / .05), 0 16px 40px rgb(100 102 104 / .05)",
+        overlay: "0 20px 25px -5px rgb(0 0 0 / .04), 0 8px 10px -6px rgb(0 0 0 / .04)",
+      },
+    },
+  },
+} satisfies Config;
+```
+
+Font: **tidak ada perubahan** di `layout.tsx` maupun `tailwind.config.ts`. Biarkan font yang sudah terpasang. Pastikan hanya `body` yang memakai `font-light text-body bg-canvas` jika bobot 300 tersedia pada font proyek.
+
+Format Rupiah (satu sumber kebenaran, dipakai di seluruh UI dan grafik):
+
+```ts
+const idr = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+export const rupiah = (n: number) => idr.format(n).replace("-", "−"); // contoh: Rp 1.250.000
+```
+
+Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwind di atas.
+
+## Do dan Don't
+
+### Do
+
+- Pakai `{colors.primary}` hanya untuk aksi dan status aktif.
+- Pakai tangga mint untuk memisahkan seksi; itu pengganti elevasi.
+- Pertahankan kontrol di 2px dan kartu di 8px.
+- Pisahkan baris tabel dengan satu hairline, tanpa garis vertikal.
+- Tampilkan nominal dengan `tabular-nums`, format `id-ID`, dan tanda minus eksplisit.
+- Pakai `{colors.forest}` untuk teks kecil di atas mint dan lime.
+- Tampilkan label caption di atas setiap angka perbandingan.
+- Beri setiap status (tipe, anggaran terlampaui, putusan SPK) petunjuk selain warna.
+- Tulis galat dan keadaan kosong sebagai petunjuk tindakan.
+
+### Don't
+
+- Jangan membulatkan tombol terisi.
+- Jangan menambah bayangan pada kartu; pakai border `{colors.hairline-strong}`.
+- Jangan memperpanjang `{balance-band}` ke tubuh halaman atau memakainya sebagai latar kartu, dan jangan memakainya di halaman selain Dashboard dan Login.
+- Jangan memakai merah untuk pengeluaran, defisit, saldo negatif, atau `HOLD DULU`.
+- Jangan memperkenalkan aksen hangat; palet berjalan dari hijau ke mint, dengan biru sebagai satu-satunya warna luar.
+- Jangan menukar `{colors.link}` dan `{colors.primary}`.
+- Jangan memakai lime sebagai warna teks di atas putih, atau `{colors.primary}` untuk teks kecil di atas `mint-100`/`lime-panel`.
+- Jangan memberi `{text-input}` radius atau border sendiri.
+- Jangan mempersempit jarak bobot antara teks berjalan (300, atau 400 bila 300 tidak tersedia) dan judul (700), kecuali `{typography.amount}`.
+- Jangan menambah animasi masuk pada setiap kartu atau seksi.
+
+## Catatan Adaptasi dari Sumber
+
+| Aspek | NerdWallet | Arus Tenang | Alasan |
+|---|---|---|---|
+| Font | Gotham / GothamDisplay | Font proyek yang sudah ada (tidak diubah) | Menghindari perubahan global dan urusan lisensi; yang diadopsi hanya skala dan bobot |
+| Serif editorial | Chronicle Display | Dihapus | Tidak ada konten editorial |
+| Band hijau | Pembuka setiap halaman editorial | Hanya Dashboard dan Login | Aplikasi dipakai harian; band di tiap halaman terlalu berat |
+| `lime-hero` | Nama merek di headline | Nama merek di band Login | Sama, satu kali per halaman |
+| Merah | Validasi dan hapus | Ditambah anggaran terlampaui | Satu-satunya status keuangan yang harus langsung terlihat |
+| Tabel perbandingan 5 kolom | Institusi, rating, rate, bonus, aksi | `{transaction-row}` dan pivot table Jan–Des | Konten aplikasi berbeda |
+| `rate-card` | Tile perbandingan rate | `{budget-card}` | Struktur serupa: nama, bar, dua angka |
+| `expert-tip-panel` | Saran editor | `{insight-panel}` Smart Insights | Peran serupa: panel lime berisi ringkasan dan stat |
+| `award-ribbon`, `marquee-ribbon`, carousel produk | Dipakai | Tidak dipakai | Tidak ada padanan fungsi |
+| Warna tipe transaksi, seri grafik, palet kategori | Tidak ada | Baru, diturunkan dari palet yang ada | Dibutuhkan 5 tipe, 4 seri garis, dan donut |
+| Mode gelap | Tidak ada | Ditunda | Di luar cakupan v1 |
