@@ -9,17 +9,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { FirebaseError } from "firebase/app";
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from "firebase/auth";
-import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { apiFetch } from "@/lib/api";
+import { getAuthErrorMessage } from "@/lib/authErrors";
+import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 
 export interface SyncedUser {
   uid: string;
@@ -28,15 +32,26 @@ export interface SyncedUser {
   created_at: string;
 }
 
+export type GoogleSignInOutcome = "popup" | "redirect";
+
+const POPUP_FALLBACK_ERROR_CODES = new Set([
+  "auth/popup-blocked",
+  "auth/popup-closed-by-user",
+  "auth/cancelled-popup-request",
+]);
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  redirectLoading: boolean;
+  redirectError: string | null;
   firebaseReady: boolean;
   syncedProfile: SyncedUser | null;
   syncError: string | null;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (email: string, password: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<GoogleSignInOutcome>;
+  clearRedirectError: () => void;
   logout: () => Promise<void>;
   refreshSync: () => Promise<void>;
   updateInitialBalance: (initialBalance: number) => Promise<SyncedUser>;
@@ -47,7 +62,9 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const firebaseReady = isFirebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(firebaseReady);
+  const [authStateLoading, setAuthStateLoading] = useState<boolean>(firebaseReady);
+  const [redirectLoading, setRedirectLoading] = useState<boolean>(firebaseReady);
+  const [redirectError, setRedirectError] = useState<string | null>(null);
   const [syncedProfile, setSyncedProfile] = useState<SyncedUser | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncedUidRef = useRef<string | null>(null);
@@ -92,9 +109,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    let active = true;
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!active) return;
       setUser(firebaseUser);
-      setLoading(false);
+      setAuthStateLoading(false);
 
       if (firebaseUser) {
         await syncUserWithBackend(false);
@@ -105,7 +125,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    return () => unsubscribe();
+    (async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (!active) return;
+        if (result?.user) {
+          setUser(result.user);
+          await syncUserWithBackend(false);
+        }
+      } catch (err) {
+        if (!active) return;
+        setRedirectError(getAuthErrorMessage(err));
+      } finally {
+        if (active) {
+          setRedirectLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [syncUserWithBackend]);
 
   const signInWithEmail = useCallback(
@@ -130,13 +171,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
     const auth = getFirebaseAuth();
     if (!auth) {
       throw new Error("Konfigurasi Firebase belum tersedia.");
     }
+    setRedirectError(null);
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    try {
+      await signInWithPopup(auth, provider);
+      return "popup";
+    } catch (err) {
+      if (
+        err instanceof FirebaseError &&
+        POPUP_FALLBACK_ERROR_CODES.has(err.code)
+      ) {
+        await signInWithRedirect(auth, provider);
+        return "redirect";
+      }
+      throw err;
+    }
+  }, []);
+
+  const clearRedirectError = useCallback(() => {
+    setRedirectError(null);
   }, []);
 
   const logout = useCallback(async () => {
@@ -154,17 +212,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return updated;
   }, []);
 
+  const loading = authStateLoading || redirectLoading;
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
+        redirectLoading,
+        redirectError,
         firebaseReady,
         syncedProfile,
         syncError,
         signInWithEmail,
         registerWithEmail,
         signInWithGoogle,
+        clearRedirectError,
         logout,
         refreshSync: () => syncUserWithBackend(true),
         updateInitialBalance,

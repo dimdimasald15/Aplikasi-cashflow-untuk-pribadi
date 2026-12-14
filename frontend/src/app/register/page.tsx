@@ -7,25 +7,35 @@ import { useAuth } from "@/context/AuthContext";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
 export default function RegisterPage() {
-  const { user, loading, firebaseReady, registerWithEmail, signInWithGoogle } =
-    useAuth();
+  const {
+    user,
+    loading,
+    redirectLoading,
+    redirectError,
+    firebaseReady,
+    registerWithEmail,
+    signInWithGoogle,
+    clearRedirectError,
+  } = useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [redirectingToGoogle, setRedirectingToGoogle] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && !redirectLoading && user) {
       router.replace("/dashboard");
     }
-  }, [loading, user, router]);
+  }, [loading, redirectLoading, user, router]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    clearRedirectError();
 
     if (!email.trim() || !password) {
       setError("Email dan kata sandi wajib diisi.");
@@ -53,16 +63,25 @@ export default function RegisterPage() {
 
   async function handleGoogleRegister() {
     setError(null);
+    clearRedirectError();
     try {
       setSubmitting(true);
-      await signInWithGoogle();
+      const outcome = await signInWithGoogle();
+      if (outcome === "redirect") {
+        setRedirectingToGoogle(true);
+        return;
+      }
       router.replace("/dashboard");
     } catch (err) {
+      setRedirectingToGoogle(false);
       setError(getAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const processingRedirect = redirectLoading || redirectingToGoogle;
+  const displayError = error ?? redirectError;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-12">
@@ -81,9 +100,20 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {error && (
+        {processingRedirect && (
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700">
+            <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-blue-300 border-t-blue-600" />
+            <span>
+              {redirectingToGoogle
+                ? "Mengalihkan ke halaman login Google..."
+                : "Memproses autentikasi Google..."}
+            </span>
+          </div>
+        )}
+
+        {displayError && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
+            {displayError}
           </div>
         )}
 
@@ -149,7 +179,7 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={submitting || !firebaseReady}
+            disabled={submitting || processingRedirect || !firebaseReady}
             className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Mendaftar..." : "Daftar"}
@@ -165,10 +195,10 @@ export default function RegisterPage() {
         <button
           type="button"
           onClick={handleGoogleRegister}
-          disabled={submitting || !firebaseReady}
+          disabled={submitting || processingRedirect || !firebaseReady}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Daftar dengan Google
+          {processingRedirect ? "Memproses Google..." : "Daftar dengan Google"}
         </button>
 
         <p className="mt-6 text-center text-sm text-slate-600">
