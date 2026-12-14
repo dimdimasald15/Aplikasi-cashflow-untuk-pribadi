@@ -164,9 +164,22 @@ export function ReceiptPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+            aria-label="Tutup"
+            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
-            Tutup
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
           </button>
         </div>
 
@@ -177,8 +190,7 @@ export function ReceiptPreviewModal({
           </p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:justify-start">
             <button
               type="button"
               onClick={handleZoomOut}
@@ -220,26 +232,6 @@ export function ReceiptPreviewModal({
             >
               Reset
             </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleOpenInNewTab}
-              disabled={!canActOnImage}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Buka di Tab Baru
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadSingle}
-              disabled={!canActOnImage}
-              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Download
-            </button>
-          </div>
         </div>
 
         <div className="mt-3 overflow-auto rounded-2xl border border-slate-200 bg-slate-100 p-4">
