@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { useToast } from "@/components/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { rupiah } from "@/lib/format";
@@ -101,7 +102,7 @@ function BudgetsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
@@ -127,10 +128,7 @@ function BudgetsContent() {
     [expenseCategories, budgets]
   );
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => setToast(null), 4000);
-  }, []);
+  const showToast = toast.success;
 
   const loadBudgets = useCallback(
     async (month: string) => {
@@ -542,15 +540,6 @@ function BudgetsContent() {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-card border border-hairline-strong bg-canvas px-4 py-2.5 text-sm text-ink shadow-overlay"
-        >
-          {toast}
         </div>
       )}
     </div>
