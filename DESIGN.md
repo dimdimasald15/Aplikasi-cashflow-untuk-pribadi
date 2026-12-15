@@ -100,19 +100,19 @@ typography:
   body-lg:
     fontFamily: inherit
     fontSize: 18px
-    fontWeight: 300
+    fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0
   body-md:
     fontFamily: inherit
     fontSize: 16px
-    fontWeight: 300
+    fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0
   body-sm:
     fontFamily: inherit
     fontSize: 14px
-    fontWeight: 300
+    fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0
   ui-label:
@@ -571,7 +571,7 @@ Warna awal untuk kategori seed:
 
 **Font tidak diubah.** Arus Tenang memakai font yang sudah dipakai frontend saat ini. Tidak ada pemasangan font baru, tidak ada perubahan `next/font`, dan token tipografi di front matter memakai `fontFamily: inherit`. Yang diambil dari sistem ini hanyalah **skala** (ukuran, bobot, tinggi baris) dan **aturan pemakaian**.
 
-Hierarki dibawa oleh kontras bobot: teks berjalan ringan (300), judul dan label tebal (700). Jika font proyek tidak memuat bobot 300, pakai 400 untuk teks berjalan dan pertahankan 700 untuk judul agar jarak bobotnya tetap terasa. Angka pada tabel dan daftar memakai `{typography.amount}` (500) karena angka tipis sulit dipindai dan bukan teks berjalan. Verifikasi di browser bahwa angka font proyek tabular (kolom nominal lurus); jika tidak, tambahkan `font-feature-settings: "tnum"`.
+Hierarki dibawa oleh kontras bobot: teks berjalan biasa (400), judul dan label tebal (700). Pertahankan 700 untuk judul agar jarak bobotnya tetap terasa. Angka pada tabel dan daftar memakai `{typography.amount}` (500) karena angka tipis sulit dipindai dan bukan teks berjalan. Verifikasi di browser bahwa angka font proyek tabular (kolom nominal lurus); jika tidak, tambahkan `font-feature-settings: "tnum"`.
 
 | Token | Ukuran | Bobot | Pemakaian |
 |---|---|---|---|
@@ -583,7 +583,7 @@ Hierarki dibawa oleh kontras bobot: teks berjalan ringan (300), judul dan label 
 | `stat-value` | 24px | 700 | Angka ringkasan di chip/panel |
 | `heading-3` | 20px | 700 | Judul kartu |
 | `heading-4` | 20px | 500 | Wordmark, sub-judul ringan |
-| `body-lg` / `body-md` / `body-sm` | 18/16/14px | 300 | Paragraf, isi tabel |
+| `body-lg` / `body-md` / `body-sm` | 18/16/14px | 400 | Paragraf, isi tabel |
 | `amount` | 14px | 500 | Nominal di tabel dan daftar |
 | `ui-label` | 14px | 700 | Tombol, nav, label tab |
 | `ui-sm` | 13px | 500 | Teks antarmuka padat |
@@ -798,7 +798,7 @@ export default {
 } satisfies Config;
 ```
 
-Font: **tidak ada perubahan** di `layout.tsx` maupun `tailwind.config.ts`. Biarkan font yang sudah terpasang. Pastikan hanya `body` yang memakai `font-light text-body bg-canvas` jika bobot 300 tersedia pada font proyek.
+Font: **tidak ada perubahan** di `layout.tsx` maupun `tailwind.config.ts`. Biarkan font yang sudah terpasang. Pastikan `body` memakai `font-normal text-body bg-canvas` (bukan `font-light`), sesuai bobot teks berjalan 400.
 
 Format Rupiah (satu sumber kebenaran, dipakai di seluruh UI dan grafik):
 
@@ -833,7 +833,7 @@ Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwin
 - Jangan menukar `{colors.link}` dan `{colors.primary}`.
 - Jangan memakai lime sebagai warna teks di atas putih, atau `{colors.primary}` untuk teks kecil di atas `mint-100`/`lime-panel`.
 - Jangan memberi `{text-input}` radius atau border sendiri.
-- Jangan mempersempit jarak bobot antara teks berjalan (300, atau 400 bila 300 tidak tersedia) dan judul (700), kecuali `{typography.amount}`.
+- Jangan mempersempit jarak bobot antara teks berjalan (400) dan judul (700), kecuali `{typography.amount}`.
 - Jangan menambah animasi masuk pada setiap kartu atau seksi.
 
 ## Catatan Adaptasi dari Sumber

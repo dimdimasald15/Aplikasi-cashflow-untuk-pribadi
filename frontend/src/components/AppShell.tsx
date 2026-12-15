@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/transactions", label: "Transaksi" },
   { href: "/categories", label: "Kategori" },
+  { href: "/budgets", label: "Anggaran" },
   { href: "/decision", label: "SPK Belanja" },
 ];
 
