@@ -43,10 +43,11 @@ var ValidTransactionTypes = []TransactionType{
 }
 
 var (
-	ErrNotFound  = errors.New("category not found")
-	ErrForbidden = errors.New("forbidden access to category")
-	ErrLocked    = errors.New("category is locked (is_default is false); enable it before editing or deleting")
-	ErrDuplicate = errors.New("category with the same name and type already exists")
+	ErrNotFound       = errors.New("category not found")
+	ErrForbidden      = errors.New("forbidden access to category")
+	ErrLocked         = errors.New("category is locked (is_default is false); enable it before editing or deleting")
+	ErrDuplicate      = errors.New("category with the same name and type already exists")
+	ErrBudgetConflict = errors.New("Sudah ada anggaran dengan nama itu di bulan yang sama")
 )
 
 var hexColorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -379,6 +380,24 @@ func (s *PostgresStore) Update(ctx context.Context, userID, id string, input Cre
 		}
 	}
 
+	// Rename kategori EXPENSE juga memperbarui budgets milik user yang sama
+	// (semua bulan, case-insensitive). Budgets hanya melacak transaksi EXPENSE,
+	// jadi rename kategori tipe lain tidak menyentuh budgets — nama kategori
+	// hanya unik per (user, tipe, nama), bukan global. Kalau nama baru sudah
+	// dipakai budget lain di bulan yang sama, batalkan seluruh rename.
+	if current.Type == TypeExpense && current.Name != updated.Name {
+		if _, budgetErr := tx.Exec(ctx, `
+			UPDATE budgets
+			SET category = $1
+			WHERE user_id = $2 AND LOWER(category) = LOWER($3)
+		`, updated.Name, userID, current.Name); budgetErr != nil {
+			if isUniqueViolation(budgetErr) {
+				return Category{}, ErrBudgetConflict
+			}
+			return Category{}, fmt.Errorf("failed to rename budgets for category %s: %w", id, budgetErr)
+		}
+	}
+
 	if commitErr := tx.Commit(ctx); commitErr != nil {
 		return Category{}, fmt.Errorf("failed to commit category update %s: %w", id, commitErr)
 	}
@@ -597,6 +616,8 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrForbidden), errors.Is(err, ErrLocked):
 			httpx.WriteError(w, http.StatusForbidden, err.Error())
 		case errors.Is(err, ErrDuplicate):
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrBudgetConflict):
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 		default:
 			log.Printf("update category error (%s, %s): %v", authUser.UID, id, err)

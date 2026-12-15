@@ -21,12 +21,20 @@ type mockTx struct {
 	category string
 }
 
+type mockBudget struct {
+	id       string
+	userID   string
+	category string
+	month    string
+}
+
 type memoryStore struct {
-	items  map[string]Category
-	txs    []mockTx
-	seeded map[string]bool
-	err    error
-	seq    int
+	items   map[string]Category
+	txs     []mockTx
+	budgets []mockBudget
+	seeded  map[string]bool
+	err     error
+	seq     int
 }
 
 func newMemoryStore(seed ...Category) *memoryStore {
@@ -115,8 +123,41 @@ func (s *memoryStore) Update(_ context.Context, userID, id string, in CreateInpu
 	cur.Name = in.Name
 	cur.Type = in.Type
 	cur.ColorCode = in.ColorCode
-	s.items[id] = cur
 
+	// Validasi semua perubahan pada salinan dulu (semantik tx SQL): konflik
+	// budget dicek sebelum apa pun diterapkan, sehingga tidak ada mutasi
+	// parsial saat konflik.
+	if old.Type == TypeExpense && old.Name != cur.Name {
+		type pendingRename struct {
+			idx int
+			b   mockBudget
+		}
+		var renames []pendingRename
+		for i := range s.budgets {
+			if s.budgets[i].userID != userID {
+				continue
+			}
+			if !strings.EqualFold(strings.TrimSpace(s.budgets[i].category), strings.TrimSpace(old.Name)) {
+				continue
+			}
+			for j := range s.budgets {
+				if j == i || s.budgets[j].userID != userID {
+					continue
+				}
+				if s.budgets[j].month == s.budgets[i].month &&
+					strings.EqualFold(strings.TrimSpace(s.budgets[j].category), strings.TrimSpace(cur.Name)) {
+					return Category{}, ErrBudgetConflict
+				}
+			}
+			renames = append(renames, pendingRename{idx: i, b: s.budgets[i]})
+		}
+		for _, r := range renames {
+			r.b.category = cur.Name
+			s.budgets[r.idx] = r.b
+		}
+	}
+
+	s.items[id] = cur
 	for i := range s.txs {
 		if s.txs[i].userID != userID {
 			continue
@@ -370,8 +411,8 @@ func TestHandlerCRUDAndLockToggle(t *testing.T) {
 		)
 		store.txs = []mockTx{
 			{id: "t1", userID: "u1", txType: TypeExpense, category: "bensin"},
-			{id: "t2", userID: "u1", txType: "", category: "Bensin"},        // legacy empty type -> EXPENSE
-			{id: "t3", userID: "u1", txType: TypeIncome, category: "Bensin"}, // different type -> untouched
+			{id: "t2", userID: "u1", txType: "", category: "Bensin"},          // legacy empty type -> EXPENSE
+			{id: "t3", userID: "u1", txType: TypeIncome, category: "Bensin"},  // different type -> untouched
 			{id: "t4", userID: "u2", txType: TypeExpense, category: "Bensin"}, // different user -> untouched
 		}
 		h := NewHandler(store)
@@ -396,6 +437,120 @@ func TestHandlerCRUDAndLockToggle(t *testing.T) {
 		}
 		if store.txs[3].category != "Bensin" || store.txs[3].userID != "u2" {
 			t.Fatalf("expected t4 (different user) untouched, got %+v", store.txs[3])
+		}
+	})
+
+	t.Run("rename category updates budgets across months case-insensitively", func(t *testing.T) {
+		store := newMemoryStore(
+			Category{ID: "c1", UserID: "u1", Name: "Bensin", Type: TypeExpense, ColorCode: "#e11d48", IsDefault: true},
+		)
+		store.budgets = []mockBudget{
+			{id: "b1", userID: "u1", category: "bensin", month: "2026-11"},
+			{id: "b2", userID: "u1", category: "Bensin", month: "2026-12"},
+			{id: "b3", userID: "u2", category: "bensin", month: "2026-12"}, // user lain -> tidak terpengaruh
+		}
+		h := NewHandler(store)
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT /api/v1/categories/{id}", h.Update)
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, withUser(httptest.NewRequest(http.MethodPut, "/api/v1/categories/c1", bytes.NewBufferString(`{"name":"BBM","type":"EXPENSE","color_code":"#e11d48"}`)), "u1"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("got %d, want 200 (%s)", rec.Code, rec.Body.String())
+		}
+
+		if store.budgets[0].category != "BBM" || store.budgets[0].month != "2026-11" {
+			t.Fatalf("expected b1 (Nov, lowercase match) renamed, got %+v", store.budgets[0])
+		}
+		if store.budgets[1].category != "BBM" {
+			t.Fatalf("expected b2 (Des) renamed, got %+v", store.budgets[1])
+		}
+		if store.budgets[2].category != "bensin" || store.budgets[2].userID != "u2" {
+			t.Fatalf("expected u2's budget untouched, got %+v", store.budgets[2])
+		}
+	})
+
+	t.Run("rename conflicts with existing budget return 409 without partial changes", func(t *testing.T) {
+		store := newMemoryStore(
+			Category{ID: "c1", UserID: "u1", Name: "Bensin", Type: TypeExpense, ColorCode: "#e11d48", IsDefault: true},
+			Category{ID: "c2", UserID: "u1", Name: "BBM", Type: TypeExpense, ColorCode: "#e11d48", IsDefault: true},
+		)
+		store.txs = []mockTx{
+			{id: "t1", userID: "u1", txType: TypeExpense, category: "bensin"},
+		}
+		store.budgets = []mockBudget{
+			{id: "b1", userID: "u1", category: "bensin", month: "2026-12"},
+			{id: "b2", userID: "u1", category: "BBM", month: "2026-12"}, // konflik: nama baru sudah ada di bulan sama
+		}
+		h := NewHandler(store)
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT /api/v1/categories/{id}", h.Update)
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, withUser(httptest.NewRequest(http.MethodPut, "/api/v1/categories/c1", bytes.NewBufferString(`{"name":"bbm","type":"EXPENSE","color_code":"#e11d48"}`)), "u1"))
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("got %d, want 409 (%s)", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "anggaran") {
+			t.Fatalf("expected Indonesian budget conflict message, got %s", rec.Body.String())
+		}
+
+		// Tidak ada perubahan parsial: kategori, transaksi, dan budgets utuh.
+		if store.items["c1"].Name != "Bensin" {
+			t.Fatalf("expected category name unchanged after conflict, got %+v", store.items["c1"])
+		}
+		if store.txs[0].category != "bensin" {
+			t.Fatalf("expected transaction unchanged after conflict, got %+v", store.txs[0])
+		}
+		if store.budgets[0].category != "bensin" {
+			t.Fatalf("expected budgets unchanged after conflict, got %+v", store.budgets[0])
+		}
+	})
+
+	t.Run("rename category without budgets succeeds", func(t *testing.T) {
+		store := newMemoryStore(
+			Category{ID: "c1", UserID: "u1", Name: "Jajanan", Type: TypeExpense, ColorCode: "#e11d48", IsDefault: true},
+		)
+		h := NewHandler(store)
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT /api/v1/categories/{id}", h.Update)
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, withUser(httptest.NewRequest(http.MethodPut, "/api/v1/categories/c1", bytes.NewBufferString(`{"name":"Snack","type":"EXPENSE","color_code":"#e11d48"}`)), "u1"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("got %d, want 200 (%s)", rec.Code, rec.Body.String())
+		}
+		if store.items["c1"].Name != "Snack" {
+			t.Fatalf("expected rename applied, got %+v", store.items["c1"])
+		}
+	})
+
+	t.Run("rename non-EXPENSE category never touches budgets", func(t *testing.T) {
+		// Nama kategori hanya unik per (user, tipe, nama): kategori INCOME dan
+		// EXPENSE bernama sama bisa coexist. Rename INCOME tidak boleh mengubah
+		// budget milik kategori EXPENSE "Lainnya" atau memicu 409 palsu.
+		store := newMemoryStore(
+			Category{ID: "c-income", UserID: "u1", Name: "Lainnya", Type: TypeIncome, ColorCode: "#16a34a", IsDefault: true},
+			Category{ID: "c-expense", UserID: "u1", Name: "Lainnya", Type: TypeExpense, ColorCode: "#e11d48", IsDefault: true},
+		)
+		store.budgets = []mockBudget{
+			{id: "b1", userID: "u1", category: "Lainnya", month: "2026-12"},
+		}
+		h := NewHandler(store)
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT /api/v1/categories/{id}", h.Update)
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, withUser(httptest.NewRequest(http.MethodPut, "/api/v1/categories/c-income", bytes.NewBufferString(`{"name":"Penghasilan Lainnya","type":"INCOME","color_code":"#16a34a"}`)), "u1"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("got %d, want 200 (%s)", rec.Code, rec.Body.String())
+		}
+
+		if store.budgets[0].category != "Lainnya" {
+			t.Fatalf("expected budget untouched by INCOME rename, got %+v", store.budgets[0])
+		}
+		if store.items["c-income"].Name != "Penghasilan Lainnya" || store.items["c-expense"].Name != "Lainnya" {
+			t.Fatalf("expected only INCOME category renamed, got income=%+v expense=%+v", store.items["c-income"], store.items["c-expense"])
 		}
 	})
 }
