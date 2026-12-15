@@ -632,7 +632,7 @@ Mobile (< 768px)
 └──────────────────────────┘
 ```
 
-- Kontainer konten maksimum ±1200px; sidebar 240px.
+- Kontainer konten maksimum ±1200px; sidebar 240px (64px saat dilipat).
 - Halaman selain Dashboard dibuka dengan kepala biasa di kanvas putih: `{eyebrow-label}`, judul `{typography.heading-2}`, dan satu aksi utama di kanan.
 - `{balance-band}` tidak diperpanjang ke bagian tubuh halaman dan tidak dipakai sebagai latar kartu.
 - Kategori dan Saldo Awal (`initial_balance`) diakses dari menu pengguna di nav-bar; Saldo Awal juga bisa diubah dari kartu pengaturan di Dashboard.
@@ -644,9 +644,9 @@ Mobile (< 768px)
 | Ponsel kecil | < 425px | Satu kolom; tabel jadi kartu bertumpuk; nav = wordmark + menu |
 | Ponsel | 425–599px | Satu kolom; grid spesifikasi satu per baris |
 | Ponsel besar | 600–767px | Chip ringkasan dua kolom; kolom tabel mulai berkurang |
-| Tablet | 768–1023px | Sidebar menciut jadi ikon; bottom-tab-bar hilang |
-| Laptop | 1024–1279px | Sidebar penuh, gutter rapat |
-| Desktop | ≥ 1280px | Lebar kontainer penuh |
+| Tablet | 768–1023px | Sidebar menciut jadi rel ikon 64px; tombol hamburger membuka sidebar penuh sebagai overlay; bottom-tab-bar hilang |
+| Laptop | 1024–1279px | Sidebar penuh (bisa dilipat jadi rel ikon), gutter rapat |
+| Desktop | ≥ 1280px | Sidebar penuh (bisa dilipat), lebar kontainer penuh |
 
 - **`{transaction-row}` di ponsel** menjadi kartu: baris 1 kategori + nominal, baris 2 tanggal + catatan (dipotong satu baris), aksi di menu "•••".
 - **Pivot table tidak dilipat jadi kartu.** Kolom pertama (nama baris) dibuat sticky dengan garis `{colors.hairline-strong}` di kanannya, sisanya scroll horizontal.
@@ -704,6 +704,8 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 ### Navigasi
 
 - **`{sidebar-row}`** (desktop) dan **`{bottom-tab-bar}`** (mobile). Item aktif memakai `{colors.primary}`.
+- **Rel ikon (768–1023px):** lebar 64px, hanya ikon (label disembunyikan secara visual tetapi tetap ada untuk pembaca layar, plus `title`). Tombol hamburger 44px di bagian atas rel membuka sidebar penuh (240px) sebagai **overlay** di atas konten (elevation level 4) dengan scrim di belakangnya; konten tidak bergeser. Sidebar penuh menutup lewat tombol tutup (ikon X), klik scrim, tombol Esc, atau memilih menu. Tombol memakai `aria-expanded`, `aria-controls`, dan label "Buka menu" / "Tutup menu".
+- **Desktop (≥ 1024px):** sidebar penuh secara bawaan, dengan tombol lipat di bagian atasnya (`aria-label` "Ciutkan sidebar" / "Perluas sidebar", `aria-expanded`). Saat dilipat ia menjadi rel ikon 64px dengan perilaku item yang sama seperti rel di tablet, dan konten **bergeser** mengikuti lebar sidebar (bukan overlay, tanpa scrim). Tidak ada transisi lebar di ≥ 1024px agar grafik tidak menghitung ulang ukuran terus-menerus. Pilihan lipat tidak disimpan antar kunjungan pada v1. Hamburger dan overlay hanya berlaku di 768–1023px.
 - Tombol "+" Tambah transaksi di tengah tab bar memakai `{icon-circle-active}` 48px.
 - **`{period-switcher}`**: panah mint-50 berbentuk lingkaran mengapit label periode; dropdown tahun memakai `{button-outline}`.
 
@@ -728,6 +730,10 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 - **`{budget-card}`**: nama kategori, `{progress-bar}`, baris "Terpakai" dan "Batas" (label caption di atas angka `{typography.stat-value}`).
 - Di bawah 100%: isi `{colors.primary}`. Melampaui 100%: bagian lebihnya `{colors.error}` dan muncul teks "Melebihi batas Rp …" — selalu disertai teks, bukan warna saja.
+- Hanya kategori bertipe `EXPENSE` yang bisa dianggarkan, karena realisasi dihitung dari transaksi `EXPENSE` saja. Kategori yang sudah punya anggaran di bulan itu tidak muncul di pilihan "Tambah" dan diubah lewat tombol "Ubah" (backend meng-upsert per kategori dan bulan).
+- Nominal batas harus lebih dari Rp 0 di UI, walau backend menerima 0.
+- Backend mencocokkan anggaran dengan transaksi lewat **nama kategori** (tanpa huruf besar/kecil), bukan ID. Mengganti nama kategori yang punya anggaran bisa memutus kaitannya sampai ada penanganan khusus.
+- Angka "Terpakai" dan "Batas" memakai `{typography.stat-value}` (700); bobot 500 `{typography.amount}` hanya untuk angka di tabel dan daftar.
 
 ### SPK Barang Tersier
 
@@ -753,7 +759,7 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 ### Keadaan umum
 
 - **`{empty-state}`:** ilustrasi vektor datar 64px, satu kalimat, satu `{button-primary}`.
-- **`{toast}`:** kiri bawah desktop, atas pada ponsel; hilang dalam 4 detik, bisa ditutup. Kata kerja mengikuti tombol ("Transaksi disimpan").
+- **`{toast}`:** kanan bawah di ≥ 768px (agar tidak menimpa sidebar di kiri), atas pada ponsel di bawah nav-bar; hilang dalam 4 detik, bisa ditutup. Kata kerja mengikuti tombol ("Transaksi disimpan").
 - **`{auth-card}`:** Login/Register di atas `{balance-band}` yang memuat wordmark (tulisan "Arus Tenang" dalam `{colors.lime-hero}`) dan tagline; tombol "Masuk dengan Google" memakai `{button-outline}`, "Masuk" memakai `{button-primary}`.
 
 ## Interaksi dan Aksesibilitas
