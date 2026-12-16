@@ -1,6 +1,6 @@
 "use client";
 
-import { rupiah } from "@/lib/format";
+import { formatIDR, persen } from "@/lib/format";
 import type { SmartInsights } from "@/types/transaction";
 
 interface SmartInsightsPanelProps {
@@ -36,10 +36,13 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
     "inline-flex items-center rounded-chip bg-mint-50 px-2.5 py-1 text-[11px] font-semibold text-forest";
   let deltaText = "Stabil (0%) vs bulan lalu";
   if (insights.expense_change_direction === "UP") {
-    deltaText = `Naik ${insights.expense_change_percentage.toFixed(1)}% vs ${formatPeriode(insights.previous_month)}`;
+    deltaBadgeClass = "bg-rose-50 text-rose-700 border border-rose-200";
+    deltaText = `Naik ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "DOWN") {
-    deltaText = `Turun ${insights.expense_change_percentage.toFixed(1)}% vs ${formatPeriode(insights.previous_month)}`;
+    deltaBadgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+    deltaText = `Turun ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "NO_PREVIOUS") {
+    deltaBadgeClass = "bg-amber-50 text-amber-700 border border-amber-200";
     deltaText = `Belum ada pengeluaran di ${formatPeriode(insights.previous_month)}`;
   }
 
@@ -76,9 +79,9 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
               <p className="mt-1.5 text-lg font-bold text-ink">
                 {insights.top_expense_category}
               </p>
-              <p className="mt-1 text-sm font-medium tabular-nums text-body">
-                {rupiah(insights.top_expense_amount)} (
-                {insights.top_expense_percentage.toFixed(1)}% dari total
+              <p className="mt-1 text-xs font-medium text-slate-600">
+                {formatIDR(insights.top_expense_amount)} (
+                {persen(insights.top_expense_percentage / 100)} dari total
                 expense)
               </p>
             </>
@@ -89,9 +92,9 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
           )}
         </div>
 
-        <div className="rounded-card bg-canvas px-4 py-3">
-          <p className="text-xs font-medium text-muted">
-            Perubahan Pengeluaran Bulanan
+        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p className="text-xs font-medium text-slate-500">
+            Pengeluaran Bulan Ini
           </p>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-ink">
             {rupiah(insights.current_month_expense)}
@@ -99,9 +102,9 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className={deltaBadgeClass}>{deltaText}</span>
           </div>
-          <p className="mt-2 text-xs tabular-nums text-muted">
+          <p className="mt-1 text-[11px] text-slate-500">
             Bulan sebelumnya ({formatPeriode(insights.previous_month)}):{" "}
-            {rupiah(insights.previous_month_expense)}
+            {formatIDR(insights.previous_month_expense)}
           </p>
         </div>
 
@@ -111,7 +114,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
           </p>
           <p className="mt-1.5 text-2xl font-bold tabular-nums">
             {insights.has_income
-              ? `${insights.savings_investment_ratio.toFixed(1)}%`
+              ? persen(insights.savings_investment_ratio / 100)
               : "N/A"}
           </p>
           <p className="mt-1 text-[11px] text-on-primary/80">

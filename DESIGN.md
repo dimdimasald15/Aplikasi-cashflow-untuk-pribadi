@@ -596,6 +596,7 @@ Hierarki dibawa oleh kontras bobot: teks berjalan biasa (400), judul dan label t
 - Format `id-ID`: `Rp 1.250.000` (titik ribuan, tanpa desimal). Nominal disimpan `BIGINT`, jadi tampilkan utuh tanpa pembulatan.
 - Selalu `font-variant-numeric: tabular-nums` (`tabular-nums` di Tailwind) dan rata kanan pada kolom angka.
 - Nilai negatif memakai tanda minus (`−Rp 350.000`) dalam `{colors.ink}`; tanpa merah dan tanpa tanda kurung.
+- Persentase memakai koma desimal id-ID dengan satu desimal: `40,3%`, `17,0%` (helper `persen()`).
 - Setiap angka perbandingan punya label `{typography.caption}` di atasnya dalam `{colors.body}`, bukan inline.
 - Label minggu: `Minggu ke-1` … `Minggu ke-5`.
 - Huruf kapital hanya untuk `{typography.eyebrow}` dan teks tombol (lewat CSS `text-transform`; teks di markup tetap sentence case).
@@ -711,8 +712,8 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 ### Ringkasan dan insight
 
-- **`{balance-band}`**: eyebrow "SALDO KAS", `{typography.stat-hero}` putih, di bawahnya baris `{stat-chip-light}` (Free Cashflow bulan ini, Total Income, Total Expenses, Investment). Label caption di atas angka.
-- **`{insight-panel}`**: label berawalan panah "→ Insight bulan ini", teks `{typography.body-md}`, `{stat-block-dark}` untuk angka utama (mis. rasio tabungan/investasi) dan `{stat-chip-light}` untuk pembandingnya (kategori terbesar, naik/turun vs bulan lalu). Isinya deterministik, bukan AI.
+- **`{balance-band}`**: eyebrow "SALDO KAS", `{typography.stat-hero}` putih, di bawahnya baris `{stat-chip-light}` (Total Income, Total Expenses, Investment; Free Cashflow ditambahkan bila backend menyediakan nilainya). Label caption di atas angka. Jumlah kolom mengikuti jumlah chip yang punya data, tanpa satu chip yatim selebar penuh.
+- **`{insight-panel}`**: label berawalan panah "→ Insight bulan ini", teks `{typography.body-md}`, `{stat-block-dark}` untuk angka utama (mis. rasio tabungan/investasi) dan `{stat-chip-light}` untuk pembandingnya (kategori terbesar, naik/turun vs bulan lalu). Isinya deterministik, bukan AI. Kartu perubahan pengeluaran berjudul "Pengeluaran Bulan Ini" dengan chip selisih terhadap bulan lalu (mis. "Turun 17,0% vs Nov 2026"), karena angka besarnya adalah total, bukan selisih.
 
 ### Transaksi
 
@@ -744,7 +745,7 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 ### Dashboard visual
 
-- **Line graph (Recharts):** `type="monotone"`, `strokeWidth` 2.5, titik hanya saat hover. Empat seri: Total Income `{colors.chart-income}` (solid), Net Income `{colors.chart-net-income}` (putus-putus), Total Expenses `{colors.chart-expense}` (solid), Surplus/Defisit `{colors.chart-surplus}` (solid). Perbedaan gaya garis menjaga keterbacaan walau dua warna sama-sama hijau/gelap. Grid horizontal saja dengan `{colors.hairline}`; sumbu `{typography.caption}` `{colors.muted}`; legenda selalu tampil.
+- **Line graph (Recharts):** `type="monotone"`, `strokeWidth` 2.5, titik hanya saat hover. Empat seri: Total Income `{colors.chart-income}` (solid), Net Income `{colors.chart-net-income}` (putus-putus), Total Expenses `{colors.chart-expense}` (solid), Surplus/Defisit `{colors.chart-surplus}` (solid). Perbedaan gaya garis menjaga keterbacaan walau dua warna sama-sama hijau/gelap. Grid horizontal saja dengan `{colors.hairline}`; sumbu `{typography.caption}` `{colors.muted}`; legenda selalu tampil. Tick sumbu Y dalam juta dengan koma desimal id-ID (`9 jt`, `6,5 jt`).
 - **Donut (Recharts):** irisan memakai `color_code` kategori, celah putih 2px antar irisan, legenda berisi nama + persen + nominal (jangan bergantung warna saja). Tengah donut: total pengeluaran periode.
 - **Tooltip grafik:** `{colors.canvas}`, border `{colors.hairline-strong}`, radius 8px, `{typography.caption}`.
 - **Pivot table:** header `{pivot-header}`; grup (INCOME, EXPENSE, INVESTMENT, DEBT_IN, DEBT_OUT) dengan `{pivot-group-row}`; baris kunci Surplus/Defisit dan Saldo dengan `{pivot-key-row}`; sel `{pivot-cell}` rata kanan; kolom Total dengan bobot 700.
@@ -811,6 +812,8 @@ Format Rupiah (satu sumber kebenaran, dipakai di seluruh UI dan grafik):
 ```ts
 const idr = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 export const rupiah = (n: number) => idr.format(n).replace("-", "−"); // contoh: Rp 1.250.000
+const pct = new Intl.NumberFormat("id-ID", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const persen = (ratio: number) => pct.format(ratio); // 0.403 -> "40,3%" (input rasio 0-1)
 ```
 
 Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwind di atas.
