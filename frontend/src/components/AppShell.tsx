@@ -2,28 +2,299 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { ToastProvider } from "@/components/Toast";
 
-const NAV_LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/transactions", label: "Transaksi" },
-  { href: "/categories", label: "Kategori" },
-  { href: "/budgets", label: "Anggaran" },
-  { href: "/decision", label: "SPK Belanja" },
+interface NavItem {
+  href: string;
+  label: string;
+  /** Ikon SVG inline 20x20 (tidak ada library ikon di proyek). */
+  icon: ReactNode;
+}
+
+const ICON_PROPS = {
+  width: 20,
+  height: 20,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+function HamburgerIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
+function LogoutIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  );
+}
+
+function CollapseDesktopIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path d="M14 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+function ExpandDesktopIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path d="M10 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+const NAV_LINKS: NavItem[] = [
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5.5 9.8V20h13V9.8" />
+      </svg>
+    ),
+  },
+  {
+    href: "/transactions",
+    label: "Transaksi",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M4 7h13" />
+        <path d="m13.5 3.5 3.5 3.5-3.5 3.5" />
+        <path d="M20 17H7" />
+        <path d="m10.5 13.5-3.5 3.5 3.5 3.5" />
+      </svg>
+    ),
+  },
+  {
+    href: "/categories",
+    label: "Kategori",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M4 4h7v7H4z" />
+        <path d="M13 4h7v7h-7z" />
+        <path d="M4 13h7v7H4z" />
+        <path d="M13 13h7v7h-7z" />
+      </svg>
+    ),
+  },
+  {
+    href: "/budgets",
+    label: "Anggaran",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <rect x="3" y="7" width="18" height="13" rx="2" />
+        <path d="M3 11h18" />
+        <path d="M8 7V4h8v3" />
+      </svg>
+    ),
+  },
+  {
+    href: "/decision",
+    label: "SPK",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="m8.5 12 2.5 2.5 4.5-5" />
+      </svg>
+    ),
+  },
 ];
 
-export function AppShell({
-  children,
-  wide = false,
+function Wordmark({
+  compact = false,
+  onClick,
 }: {
-  children: ReactNode;
-  wide?: boolean;
+  compact?: boolean;
+  onClick?: () => void;
 }) {
+  return (
+    <Link
+      href="/dashboard"
+      onClick={onClick}
+      className="flex items-center gap-2 rounded-ctrl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {/* Marka placeholder: dua lengkung landai (gelombang tenang), 24px, logo-lime */}
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0 text-logo-lime"
+      >
+        <path
+          d="M3 14c3-5 6-5 9 0s6 5 9 0"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M3 8.5c3-5 6-5 9 0s6 5 9 0"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      </svg>
+      {!compact && (
+        <span className="text-xl font-medium text-primary">Arus Tenang</span>
+      )}
+    </Link>
+  );
+}
+
+function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Visibilitas label: terlihat di bawah lg jika drawer tablet terbuka, dan di
+ * lg+ jika sidebar desktop tidak dilipat — murni lewat kelas, tanpa JS breakpoint.
+ */
+function labelVisibilityClass(drawerOpen: boolean, desktopCollapsed: boolean) {
+  if (drawerOpen) {
+    return desktopCollapsed ? "lg:sr-only" : undefined;
+  }
+  return desktopCollapsed ? "sr-only" : "sr-only lg:not-sr-only";
+}
+
+function SidebarRow({
+  item,
+  active,
+  drawerOpen,
+  desktopCollapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  drawerOpen: boolean;
+  desktopCollapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      title={
+        drawerOpen && !desktopCollapsed ? undefined : item.label
+      }
+      className={`relative flex min-h-11 items-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        drawerOpen
+          ? "gap-3 px-3 text-sm font-medium"
+          : "justify-center px-2"
+      } ${
+        desktopCollapsed
+          ? "lg:justify-center lg:gap-0 lg:px-2"
+          : "lg:justify-start lg:gap-3 lg:px-3 lg:text-sm lg:font-medium"
+      } ${
+        active
+          ? "bg-mint-50 text-primary before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+          : "text-body hover:bg-canvas-soft"
+      }`}
+    >
+      <span className="shrink-0">{item.icon}</span>
+      <span className={labelVisibilityClass(drawerOpen, desktopCollapsed)}>
+        {item.label}
+      </span>
+    </Link>
+  );
+}
+
+function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label="Menu navigasi"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-11 items-center justify-center rounded-ctrl text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-card border border-hairline-strong bg-canvas p-2 shadow-overlay">
+          {email && (
+            <p className="px-3 py-2 text-xs text-muted">{email}</p>
+          )}
+          <Link
+            href="/categories"
+            onClick={() => setOpen(false)}
+            className="block min-h-11 rounded-sm px-3 py-2.5 text-sm font-medium text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Kategori
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+            className="block min-h-11 w-full rounded-sm px-3 py-2.5 text-left text-sm font-medium text-danger transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Keluar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children?: ReactNode; wide?: boolean }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const containerWidth = wide ? "max-w-[1376px]" : "max-w-5xl";
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
 
   async function handleLogout() {
     await logout();
@@ -31,57 +302,209 @@ export function AppShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div
-          className={`mx-auto flex w-full ${containerWidth} flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-6 lg:px-8`}
+    <ToastProvider>
+      <div className="flex min-h-screen bg-canvas-soft">
+        {/* Scrim overlay tablet: hanya 768-1023px, hilang via lg:hidden */}
+        {drawerOpen && (
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            onClick={() => setDrawerOpen(false)}
+            className="fixed inset-0 z-40 hidden bg-ink/30 md:block lg:hidden"
+          />
+        )}
+        {/* Sidebar: overlay penuh saat drawer terbuka di 768-1023px, rel ikon
+            64px saat tertutup, penuh/dilipat di >= 1024px sesuai desktopCollapsed,
+            hilang < 768px (fixed: konten tablet tak bergeser, desktop bergeser
+            lewat padding konten). Transisi lebar hanya di bawah lg. */}
+        <aside
+          id="app-sidebar"
+          className={`fixed inset-y-0 left-0 z-50 hidden flex-col border-r border-hairline bg-canvas transition-[width] duration-150 motion-reduce:transition-none md:flex lg:transition-none lg:shadow-none ${
+            drawerOpen ? "w-60 shadow-overlay" : "w-16"
+          } ${desktopCollapsed ? "lg:w-16" : "lg:w-60"}`}
         >
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <Link
-              href="/dashboard"
-              className="text-base font-bold tracking-tight text-slate-900"
+          <div
+            className={`${
+              drawerOpen
+                ? "flex h-16 items-center gap-2 px-3"
+                : "flex flex-col items-center gap-1 px-2 py-2"
+            } ${
+              desktopCollapsed
+                ? "lg:h-auto lg:flex-col lg:items-center lg:gap-1 lg:px-2 lg:py-2"
+                : "lg:h-16 lg:flex-row lg:items-center lg:justify-start lg:gap-2 lg:px-4 lg:py-0"
+            }`}
+          >
+            <button
+              type="button"
+              aria-label={drawerOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={drawerOpen}
+              aria-controls="app-sidebar"
+              onClick={() => setDrawerOpen((v) => !v)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctrl text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
             >
-              Arus Tenang
-            </Link>
-            <nav className="flex flex-wrap items-center gap-1 text-sm">
-              {NAV_LINKS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
-                    pathname === item.href
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+              {drawerOpen ? <CloseIcon /> : <HamburgerIcon />}
+            </button>
+            <span
+              className={
+                drawerOpen
+                  ? desktopCollapsed
+                    ? "lg:hidden"
+                    : undefined
+                  : desktopCollapsed
+                    ? "hidden"
+                    : "hidden lg:block"
+              }
+            >
+              <Wordmark onClick={() => setDrawerOpen(false)} />
+            </span>
+            <span
+              className={
+                drawerOpen
+                  ? desktopCollapsed
+                    ? "hidden lg:block"
+                    : "hidden"
+                  : desktopCollapsed
+                    ? undefined
+                    : "lg:hidden"
+              }
+            >
+              <Wordmark compact onClick={() => setDrawerOpen(false)} />
+            </span>
+            <button
+              type="button"
+              aria-label={
+                desktopCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"
+              }
+              aria-expanded={!desktopCollapsed}
+              aria-controls="app-sidebar"
+              title={desktopCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+              onClick={() => setDesktopCollapsed((v) => !v)}
+              className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-ctrl text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:flex ${
+                desktopCollapsed ? "" : "ml-auto"
+              }`}
+            >
+              {desktopCollapsed ? (
+                <ExpandDesktopIcon />
+              ) : (
+                <CollapseDesktopIcon />
+              )}
+            </button>
           </div>
-
-          <div className="flex items-center gap-3">
+          <nav className="flex flex-1 flex-col gap-1 px-2 py-2">
+            {NAV_LINKS.map((item) => (
+              <SidebarRow
+                key={item.href}
+                item={item}
+                active={isActive(pathname, item.href)}
+                drawerOpen={drawerOpen}
+                desktopCollapsed={desktopCollapsed}
+                onNavigate={() => setDrawerOpen(false)}
+              />
+            ))}
+          </nav>
+          <div className="border-t border-hairline px-2 py-3">
             {user?.email && (
-              <span className="hidden text-xs font-medium text-slate-500 sm:inline">
+              <p
+                className={`${drawerOpen ? "" : "hidden"} truncate px-3 pb-2 text-xs text-muted ${
+                  desktopCollapsed ? "lg:hidden" : "lg:block"
+                }`}
+              >
                 {user.email}
-              </span>
+              </p>
             )}
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
+              aria-label="Keluar"
+              title={drawerOpen && !desktopCollapsed ? undefined : "Keluar"}
+              className={`flex min-h-11 w-full items-center rounded-sm text-sm font-medium text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                drawerOpen ? "gap-3 px-3" : "justify-center px-2"
+              } ${
+                desktopCollapsed
+                  ? "lg:justify-center lg:gap-0 lg:px-2"
+                  : "lg:justify-start lg:gap-3 lg:px-3"
+              }`}
             >
-              Keluar
+              <span className="shrink-0">
+                <LogoutIcon />
+              </span>
+              <span
+                className={labelVisibilityClass(drawerOpen, desktopCollapsed)}
+              >
+                Keluar
+              </span>
             </button>
           </div>
-        </div>
-      </header>
+        </aside>
 
-      <main
-        className={`mx-auto w-full ${containerWidth} flex-1 px-3 py-6 sm:px-6 sm:py-8 lg:px-8`}
-      >
-        {children}
-      </main>
-    </div>
+        <div
+          className={`flex min-w-0 flex-1 flex-col md:pl-16 ${
+            desktopCollapsed ? "lg:pl-16" : "lg:pl-60"
+          }`}
+        >
+          {/* Nav-bar ponsel: wordmark + menu "..." (Kategori, email, Keluar) */}
+          <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-hairline bg-canvas px-3 md:hidden">
+            <Wordmark />
+            <MobileMenu email={user?.email ?? undefined} onLogout={handleLogout} />
+          </header>
+
+          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-8 lg:px-8">
+            {children}
+          </main>
+        </div>
+
+        {/* Bottom-tab-bar ponsel: 5 slot, tengah [+]; kategori ada di menu nav-bar */}
+        <nav
+          aria-label="Navigasi bawah"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <div className="flex items-stretch justify-around">
+            {NAV_LINKS.slice(0, 2).map((item) => (
+              <MobileTab key={item.href} item={item} pathname={pathname} />
+            ))}
+            {/* Slot "+": Transactions belum membuka form lewat URL, jadi arahkan ke /transactions */}
+            <Link
+              href="/transactions"
+              aria-label="Tambah transaksi"
+              className="flex min-h-11 w-14 items-center justify-center py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-on-primary shadow-lift">
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+            </Link>
+            {NAV_LINKS.slice(3).map((item) => (
+              <MobileTab key={item.href} item={item} pathname={pathname} />
+            ))}
+          </div>
+        </nav>
+      </div>
+    </ToastProvider>
+  );
+}
+
+function MobileTab({ item, pathname }: { item: NavItem; pathname: string }) {
+  const active = isActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        active ? "text-primary" : "text-muted"
+      }`}
+    >
+      {item.icon}
+      <span className="font-medium">{item.label}</span>
+    </Link>
   );
 }

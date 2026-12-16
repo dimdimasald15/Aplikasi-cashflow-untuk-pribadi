@@ -2,11 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { formatIDR } from "@/lib/format";
+import { rupiah } from "@/lib/format";
 
 interface InitialBalanceCardProps {
   currentBalance: number;
   onUpdated: () => Promise<void>;
+}
+
+function formatThousands(digits: string): string {
+  if (!digits) return "";
+  const n = Number(digits);
+  return Number.isFinite(n) ? n.toLocaleString("id-ID") : digits;
 }
 
 export function InitialBalanceCard({
@@ -21,14 +27,15 @@ export function InitialBalanceCard({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const inputValue = draftValue ?? String(effectiveBalance);
+  const rawValue = draftValue ?? String(effectiveBalance);
+  const inputValue = formatThousands(rawValue);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
 
-    const parsed = Number(inputValue);
+    const parsed = Number(rawValue);
     if (!Number.isFinite(parsed) || parsed < 0) {
       setError("Saldo awal harus bernilai 0 atau lebih.");
       return;
@@ -50,20 +57,20 @@ export function InitialBalanceCard({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-card border border-hairline-strong bg-canvas p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
             Pengaturan Saldo Awal (Initial Balance)
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-body">
             Saldo awal saat ini:{" "}
-            <span className="font-bold text-slate-900">
-              {formatIDR(effectiveBalance)}
+            <span className="font-bold tabular-nums text-ink">
+              {rupiah(effectiveBalance)}
             </span>{" "}
             — otomatis menjadi{" "}
-            <span className="font-medium text-slate-800">Saldo Last Month</span>{" "}
-            di bulan pertama pencatatan.
+            <span className="font-medium text-ink">Saldo Last Month</span> di
+            bulan pertama pencatatan.
           </p>
         </div>
 
@@ -74,21 +81,25 @@ export function InitialBalanceCard({
           <label htmlFor="initial-balance-input" className="sr-only">
             Saldo Awal (Rp)
           </label>
-          <input
-            id="initial-balance-input"
-            type="number"
-            min="0"
-            step="any"
-            required
-            value={inputValue}
-            onChange={(e) => setDraftValue(e.target.value)}
-            placeholder="0"
-            className="w-44 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
+          <div className="flex min-h-11 items-center rounded-ctrl border border-hairline-strong bg-canvas px-3 focus-within:ring-2 focus-within:ring-primary">
+            <span className="text-sm text-muted">Rp</span>
+            <input
+              id="initial-balance-input"
+              type="text"
+              inputMode="numeric"
+              required
+              value={inputValue}
+              onChange={(e) =>
+                setDraftValue(e.target.value.replace(/\D/g, ""))
+              }
+              placeholder="0"
+              className="w-40 bg-transparent px-2 text-right text-sm tabular-nums text-ink outline-none"
+            />
+          </div>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-forest disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Menyimpan..." : "Simpan Saldo Awal"}
           </button>
@@ -96,10 +107,10 @@ export function InitialBalanceCard({
       </div>
 
       {error && (
-        <p className="mt-2 text-xs font-medium text-rose-600">{error}</p>
+        <p className="mt-2 text-xs font-medium text-danger">{error}</p>
       )}
       {success && (
-        <p className="mt-2 text-xs font-medium text-emerald-700">{success}</p>
+        <p className="mt-2 text-xs font-medium text-primary">{success}</p>
       )}
     </section>
   );
