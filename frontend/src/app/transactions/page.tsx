@@ -21,6 +21,7 @@ import {
   primaryButton,
 } from "./TransactionList";
 import { TransactionPagination } from "./TransactionPagination";
+import { TransactionDetails } from "./TransactionDetails";
 import {
   TRANSACTION_TYPES,
   type BulkDeleteResponse,
@@ -73,6 +74,7 @@ function TransactionsContent() {
   const [scannerOpen, setScannerOpen] = useState<boolean>(false);
   const [ocrDraft, setOcrDraft] = useState<OcrReceiptResponse | null>(null);
   const [previewingTx, setPreviewingTx] = useState<Transaction | null>(null);
+  const [detailTx, setDetailTx] = useState<Transaction | null>(null);
   const [bulkDownloadingReceipts, setBulkDownloadingReceipts] =
     useState<boolean>(false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
@@ -656,6 +658,7 @@ function TransactionsContent() {
                   partiallySelected={partiallySelected}
                   onSelectAll={toggleSelectAll}
                   onSelect={toggleRowSelection}
+                  onDetails={(tx) => setDetailTx({ ...tx })}
                   onPreview={setPreviewingTx}
                   onEdit={openEditForm}
                   onDelete={setDeletingTx}
@@ -673,6 +676,8 @@ function TransactionsContent() {
             )}
           </section>
         </div>
+
+        <TransactionDetails transaction={detailTx} onEdit={openEditForm} onDelete={setDeletingTx} />
 
         {previewingTx && (
           <ReceiptPreviewModal

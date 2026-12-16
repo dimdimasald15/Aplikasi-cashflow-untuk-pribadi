@@ -14,7 +14,7 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 
-function extractBackendReceiptPath(rawUrl?: string): string | null {
+export function extractBackendReceiptPath(rawUrl?: string): string | null {
   if (!rawUrl) return null;
   const trimmed = rawUrl.trim();
   if (trimmed.startsWith("/api/v1/receipts/")) {

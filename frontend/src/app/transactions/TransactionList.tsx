@@ -23,9 +23,10 @@ export function formatTransactionDate(date: string) {
   return year && monthName && day ? `${day} ${monthName} ${year}` : date;
 }
 
-const columns = "@4xl:grid-cols-[44px_110px_minmax(0,1fr)_120px_minmax(0,1.3fr)_130px_140px]";
+const columns = "@4xl:grid-cols-[44px_110px_minmax(0,1fr)_120px_minmax(0,1.3fr)_130px_184px]";
 const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-card border hover:bg-canvas-soft ${focusRing}`;
 const iconPaths = {
+  detail: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3",
   edit: "M13.5 6.5l4 4M4 20l4-.8L20 7l-4-4L4.8 15 4 20Z",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7",
@@ -47,6 +48,7 @@ interface TransactionListProps {
   partiallySelected: boolean;
   onSelectAll: () => void;
   onSelect: (id: string) => void;
+  onDetails: (tx: Transaction) => void;
   onPreview: (tx: Transaction) => void;
   onEdit: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => void;
@@ -54,7 +56,7 @@ interface TransactionListProps {
 
 export function TransactionList({
   transactions, categoryColors, selected, allSelected, partiallySelected,
-  onSelectAll, onSelect, onPreview, onEdit, onDelete,
+  onSelectAll, onSelect, onDetails, onPreview, onEdit, onDelete,
 }: TransactionListProps) {
   return (
     <div className="min-w-0 @4xl:rounded-card @4xl:border @4xl:border-hairline-strong @4xl:bg-canvas">
@@ -91,11 +93,16 @@ export function TransactionList({
           return (
             <li
               key={tx.id}
-              className={`grid min-w-0 grid-cols-[44px_minmax(0,1fr)_fit-content(45%)] items-center gap-2 rounded-card border px-2 py-2 @4xl:rounded-none @4xl:border-0 @4xl:border-t ${columns} ${
+              onClick={(event) => {
+                if (event.target instanceof Element && !event.target.closest("[data-row-controls]")) {
+                  onDetails(tx);
+                }
+              }}
+              className={`grid min-w-0 cursor-pointer grid-cols-[44px_minmax(0,1fr)_fit-content(45%)] items-center gap-2 rounded-card border px-2 py-2 @4xl:rounded-none @4xl:border-0 @4xl:border-t ${columns} ${
                 checked ? "border-primary bg-canvas hover:bg-canvas-soft @4xl:border-hairline @4xl:bg-mint-50 @4xl:hover:bg-mint-100" : "border-hairline-strong bg-canvas hover:bg-canvas-soft @4xl:border-hairline"
               }`}
             >
-              <label className="col-start-1 row-span-2 row-start-1 flex size-11 cursor-pointer items-center justify-center self-start @4xl:row-span-1 @4xl:self-center">
+              <label data-row-controls className="col-start-1 row-span-2 row-start-1 flex size-11 cursor-pointer items-center justify-center self-start @4xl:row-span-1 @4xl:self-center">
                 <input
                   type="checkbox"
                   aria-label={`Pilih transaksi ${tx.category} ${formatTransactionDate(tx.date)}`}
@@ -126,12 +133,15 @@ export function TransactionList({
                   {tx.notes || "—"}
                 </p>
               </div>
-              <div className="col-span-2 col-start-2 row-start-3 flex min-w-0 flex-wrap justify-end gap-0.5 @4xl:col-span-1 @4xl:col-start-7 @4xl:row-start-1">
+              <div data-row-controls className="col-span-2 col-start-2 row-start-3 flex min-w-0 cursor-default flex-wrap justify-end gap-0.5 @4xl:col-span-1 @4xl:col-start-7 @4xl:row-start-1">
                 {tx.source_image_url?.trim() && (
                   <button type="button" aria-label="Lihat nota" title="Lihat nota" onClick={() => onPreview(tx)} className={`${iconButton} border-transparent text-primary`}>
                     <ActionIcon name="receipt" />
                   </button>
                 )}
+                <button type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={() => onDetails(tx)} className={`${iconButton} border-hairline-strong text-primary`}>
+                  <ActionIcon name="detail" />
+                </button>
                 <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border-hairline-strong text-primary`}>
                   <ActionIcon name="edit" />
                 </button>
