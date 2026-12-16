@@ -12,6 +12,7 @@ import { SmartInsightsPanel } from "@/components/dashboard/SmartInsightsPanel";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
+import { rupiah } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
   type Category,
@@ -20,6 +21,60 @@ import {
 
 interface CategoriesResponse {
   categories: Category[];
+}
+
+function BalanceStatChip({
+  label,
+  value,
+  className = "",
+}: {
+  label: string;
+  value: number;
+  className?: string;
+}) {
+  return (
+    <div className={`rounded-card bg-canvas px-4 py-3 ${className}`}>
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-ink">
+        {rupiah(value)}
+      </p>
+    </div>
+  );
+}
+
+function BalanceBand({
+  saldoKas,
+  totalIncome,
+  totalExpenses,
+  investment,
+}: {
+  saldoKas: number;
+  totalIncome: number;
+  totalExpenses: number;
+  investment: number;
+}) {
+  return (
+    <section
+      aria-label="Ringkasan saldo"
+      className="-mx-3 -mt-6 bg-linear-to-r from-forest to-primary px-3 py-8 text-on-primary sm:-mx-6 sm:-mt-8 sm:px-6 lg:-mx-8 lg:px-8"
+    >
+      <p className="text-xs font-bold tracking-wider text-on-primary uppercase">
+        Saldo Kas
+      </p>
+      <p className="mt-2 text-[40px] leading-[1.15] font-bold tabular-nums">
+        {rupiah(saldoKas)}
+      </p>
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        <BalanceStatChip label="Total Income" value={totalIncome} />
+        <BalanceStatChip label="Total Expenses" value={totalExpenses} />
+        <BalanceStatChip
+          label="Investment"
+          value={investment}
+          className="col-span-2 lg:col-span-1"
+        />
+      </div>
+    </section>
+  );
 }
 
 export default function DashboardPage() {
@@ -114,31 +169,43 @@ export default function DashboardPage() {
       ? analytics.available_years
       : [displayYear];
 
+  const monthIndex = displayMonthNum - 1;
+  const saldoKas = analytics?.pivot_table.saldo_monthly[monthIndex] ?? 0;
+  const investmentBulanIni =
+    analytics?.pivot_table.groups.find((g) => g.type === "INVESTMENT")
+      ?.monthly_totals[monthIndex] ?? 0;
+
   return (
     <ProtectedRoute>
       <AppShell wide>
         <div className="space-y-6">
+          {!loading && analytics && (
+            <BalanceBand
+              saldoKas={saldoKas}
+              totalIncome={analytics.insights.current_month_total_income}
+              totalExpenses={analytics.insights.current_month_expense}
+              investment={investmentBulanIni}
+            />
+          )}
+
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                Dashboard Visualisasi Cashflow — Fase 4
-              </span>
-              <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-[28px] leading-[1.25] font-bold text-ink">
                 Selamat Datang{user?.email ? `, ${user.email}` : ""}
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-base text-body">
                 Pantau tren cashflow tahunan, rincian pivot 5 klasifikasi,
                 proporsi pengeluaran bulanan, serta impor/ekspor CSV.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
+              <div className="flex min-h-11 items-center gap-1.5 rounded-ctrl border border-hairline-strong bg-canvas px-3 focus-within:ring-2 focus-within:ring-primary">
                 <label
                   htmlFor="dashboard-year"
-                  className="text-xs font-medium text-slate-500"
+                  className="text-xs font-medium text-muted"
                 >
-                  Tahun:
+                  Tahun
                 </label>
                 <select
                   id="dashboard-year"
@@ -150,7 +217,7 @@ export default function DashboardPage() {
                       setSelectedMonthNum(displayMonthNum);
                     }
                   }}
-                  className="bg-transparent text-xs font-semibold text-slate-900 focus:outline-none"
+                  className="bg-transparent text-sm font-bold text-ink focus:outline-none"
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr}>
@@ -167,13 +234,13 @@ export default function DashboardPage() {
 
               <Link
                 href="/transactions"
-                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+                className="inline-flex min-h-11 items-center justify-center rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-forest"
               >
                 Kelola Transaksi
               </Link>
               <Link
                 href="/decision"
-                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+                className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 SPK Belanja
               </Link>
