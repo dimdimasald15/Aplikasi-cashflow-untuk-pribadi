@@ -305,8 +305,17 @@ components:
     rounded: "{rounded.xl}"
     padding: "4px 10px"
 
+  pagination-button:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.body}"
+    typography: "{typography.ui-sm}"
+    rounded: "{rounded.xs}"
+    borderColor: "{colors.hairline-strong}"
+    activeBackgroundColor: "{colors.primary}"
+    activeTextColor: "{colors.on-primary}"
+
   transaction-row:
-    description: "Baris transaksi: tanggal | kategori (titik warna + nama + type-chip) | catatan | nominal | aksi. Pemisah hairline, tanpa garis vertikal."
+    description: "Baris transaksi: tanggal | kategori (titik warna + nama) | tipe (type-chip) | catatan | nominal | aksi. Pemisah hairline, tanpa garis vertikal."
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     typography: "{typography.body-sm}"
@@ -649,6 +658,7 @@ Mobile (< 768px)
 | Laptop | 1024–1279px | Sidebar penuh (bisa dilipat jadi rel ikon), gutter rapat |
 | Desktop | ≥ 1280px | Sidebar penuh (bisa dilipat), lebar kontainer penuh |
 
+- **Lebar kontainer, bukan viewport:** karena lebar konten berubah mengikuti sidebar (64px rel, 240px penuh), komponen padat (daftar transaksi, kartu ringkasan) memakai container query Tailwind v4 (`@container`, `@3xl:`). Tabel hanya dipakai bila lebar kontainer ≥ 896px (`@4xl`, karena kolom Kategori dan Tipe dipisah); di bawahnya berupa kartu. Satu struktur DOM yang beradaptasi lewat CSS grid, bukan dua render, karena daftar bisa berisi ribuan baris.
 - **`{transaction-row}` di ponsel** menjadi kartu: baris 1 kategori + nominal, baris 2 tanggal + catatan (dipotong satu baris), aksi di menu "•••".
 - **Pivot table tidak dilipat jadi kartu.** Kolom pertama (nama baris) dibuat sticky dengan garis `{colors.hairline-strong}` di kanannya, sisanya scroll horizontal.
 - Donut dan line graph bertumpuk vertikal di bawah 1024px.
@@ -717,9 +727,14 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 ### Transaksi
 
-- **`{transaction-row}`**: tanggal `{colors.muted}`, kategori dengan titik warna `color_code` dan `{type-chip}`, catatan satu baris, nominal `{typography.amount}` rata kanan dengan tanda +/−. Transaksi ber-nota menampilkan ikon nota 16px yang membuka Preview Nota.
+- **Kartu ringkasan** di atas daftar (Saldo Kas, Total Income, Total Expenses, Investment, Hutang/Piutang): `{card}` putih tanpa latar berwarna dan tanpa teks berwarna. Label `{typography.caption}` `{colors.muted}` dengan titik 8px warna tipe, nilai `{typography.stat-value}` `{colors.ink}`. Kartu Hutang/Piutang memuat dua baris dengan tanda + dan −. Saldo Kas di sini harus sama dengan Saldo Kas di Dashboard (termasuk saldo awal) atau diberi label yang membedakannya. Jumlah kolom mengikuti lebar kontainer: 5 kolom hanya bila kontainer ≥ ±1150px (angka 24px butuh ±215px per kartu), 3 kolom di bawahnya, dan di ponsel angka tidak boleh terpotong.
+
+- **`{transaction-row}`**: tanggal `{colors.muted}`, kolom **Kategori** (titik warna `color_code` + nama) dan kolom **Tipe** (`{type-chip}`) yang terpisah pada tampilan tabel, catatan satu baris, nominal `{typography.amount}` rata kanan dengan tanda +/−. Transaksi ber-nota menampilkan ikon nota 16px yang membuka Preview Nota.
 - Mode pilih massal: checkbox muncul di kiri baris; bilah aksi menempel di atas daftar ("3 dipilih · Unduh nota · Hapus").
 - Filter tipe dan periode memakai `{button-outline}` dan `{type-chip}` yang bisa dipilih.
+- **Tabel:** urutan kolom checkbox | Tanggal | Kategori (titik warna + nama) | Tipe (`{type-chip}`) | Catatan | Nominal | Aksi. Kategori dan Tipe tidak digabung dalam satu kolom. Pada tampilan kartu di kontainer sempit, chip tipe tetap berdekatan dengan nama kategori.
+- **Paginasi (gaya datatable):** bawaan 100 transaksi terbaru per halaman, halaman pertama berisi yang paling baru. Di bawah daftar: info "Menampilkan 1–100 dari 1.113 transaksi" (`{typography.caption}` `{colors.muted}`, angka id-ID), pemilih "Baris per halaman" (25 / 50 / 100), dan tombol pertama / sebelumnya / nomor halaman (dengan elipsis) / berikutnya / terakhir bergaya `{pagination-button}`; halaman aktif memakai `aria-current="page"`. Di kontainer sempit cukup sebelumnya, berikutnya, dan "Halaman 1 dari 12". Mengubah filter atau jumlah baris kembali ke halaman 1. Kartu ringkasan dihitung dari seluruh data (terfilter), bukan dari halaman yang tampil. Checkbox header memilih semua baris **di halaman ini**, dan pilihan dikosongkan saat halaman, filter, atau jumlah baris berubah.
+- **Latar halaman:** pembungkus halaman Transaksi tidak berlatar putih. Hanya kartu (ringkasan, filter, daftar) yang putih, dan berada langsung di atas latar aplikasi.
 
 ### Kategori
 
