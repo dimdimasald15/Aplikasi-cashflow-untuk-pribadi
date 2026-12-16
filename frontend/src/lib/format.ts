@@ -9,6 +9,18 @@ export function rupiah(n: number): string {
   return idrFormatter.format(n).replace("-", "\u2212");
 }
 
+const pctFormatter = new Intl.NumberFormat("id-ID", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+// Input rasio 0–1 (0.403 -> "40,3%"). Persentase API Dashboard berskala 0–100,
+// jadi titik pemanggil membagi 100 terlebih dahulu.
+export function persen(ratio: number): string {
+  return pctFormatter.format(ratio);
+}
+
 export function formatIDR(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",

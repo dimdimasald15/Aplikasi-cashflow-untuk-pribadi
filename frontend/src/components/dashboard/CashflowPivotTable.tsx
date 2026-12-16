@@ -1,12 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatIDR } from "@/lib/format";
-import {
-  TRANSACTION_TYPE_MAP,
-  type PivotTable,
-  type TransactionType,
-} from "@/types/transaction";
+import { persen, rupiah } from "@/lib/format";
+import type { PivotTable, TransactionType } from "@/types/transaction";
 
 interface CashflowPivotTableProps {
   pivot: PivotTable;
@@ -36,70 +32,80 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-5">
+    <section className="rounded-card border border-hairline-strong bg-canvas p-3.5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-bold tracking-wider text-muted uppercase">
+            Tabel Pivot
+          </p>
+          <h2 className="mt-1 text-xl font-bold text-ink">
             Cashflow Pivot Table ({pivot.year})
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-sm text-muted">
             Ringkasan Jan–Des & Total per 5 Tipe Klasifikasi lengkap dengan
             Saldo Last Month carry-over, sub-total kelompok, dan ringkasan
             akuntansi bulanan.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setAllExpanded(true)}
-            className="rounded-lg border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Buka Semua
           </button>
           <button
             type="button"
             onClick={() => setAllExpanded(false)}
-            className="rounded-lg border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Tutup Semua
           </button>
         </div>
       </div>
 
-      <div className="w-full overflow-x-auto rounded-lg border border-slate-200">
-        <table className="min-w-[1100px] w-full border-collapse text-xs">
+      <div
+        className="w-full overflow-x-auto rounded-card border border-hairline-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        tabIndex={0}
+        role="region"
+        aria-label="Tabel pivot cashflow Jan sampai Des; dapat digulir horizontal"
+      >
+        <table className="min-w-[1100px] w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left font-semibold uppercase tracking-wider text-slate-500">
-              <th className="sticky left-0 z-10 min-w-[170px] border-r border-slate-200 bg-slate-50 px-3 py-2.5 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)] sm:min-w-[230px]">
+            <tr className="border-b border-hairline-strong bg-canvas-soft text-left text-xs font-bold tracking-wider text-muted uppercase">
+              <th
+                scope="col"
+                className="sticky left-0 z-10 min-w-[170px] border-r border-hairline-strong bg-canvas-soft px-3 py-2.5 sm:min-w-[230px]"
+              >
                 Klasifikasi / Kategori
               </th>
               {pivot.months.map((m) => (
                 <th
                   key={m}
+                  scope="col"
                   className="whitespace-nowrap px-2.5 py-2.5 text-right"
                 >
                   {m}
                 </th>
               ))}
-              <th className="whitespace-nowrap border-l border-slate-200 bg-slate-100/80 px-3 py-2.5 text-right text-slate-700">
+              <th
+                scope="col"
+                className="whitespace-nowrap px-3 py-2.5 text-right"
+              >
                 Total
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {pivot.groups.map((grp) => {
               const isOpen = expanded[grp.type] ?? true;
-              const meta = TRANSACTION_TYPE_MAP[grp.type];
               return (
                 <FragmentGroup
                   key={grp.type}
                   pivot={pivot}
                   group={grp}
-                  badgeClass={
-                    meta?.badgeClass ??
-                    "bg-slate-100 text-slate-700 border-slate-200"
-                  }
                   isOpen={isOpen}
                   onToggle={() => toggleGroup(grp.type)}
                 />
@@ -114,38 +120,30 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
               values={pivot.surplus_deficit_monthly}
               yearValue={pivot.surplus_deficit_year}
               highlightNegative
-              borderTop="border-t-2 border-slate-300"
+              borderTop="border-t border-hairline-strong"
             />
-            <tr className="border-t border-slate-200 bg-slate-50/70 font-medium text-slate-700">
-              <td className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-3 py-2.5 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)]">
+            <tr className="border-t border-hairline bg-canvas font-medium text-body">
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-r border-hairline-strong bg-canvas px-3 py-2.5 text-left"
+              >
                 <div>Percentage Expense/Income</div>
-                <div className="text-[10px] font-normal text-slate-500">
+                <div className="text-[11px] font-normal text-muted">
                   (Total Expenses / Net Income) × 100%
                 </div>
-              </td>
+              </th>
               {pivot.expense_income_pct_monthly.map((pct, idx) => (
                 <td
                   key={idx}
-                  className={`whitespace-nowrap px-2.5 py-2.5 text-right ${
-                    pct !== null && pct > 100
-                      ? "font-semibold text-rose-600"
-                      : "text-slate-700"
-                  }`}
+                  className="whitespace-nowrap px-2.5 py-2.5 text-right text-sm font-medium tabular-nums"
                 >
-                  {pct === null ? "-" : `${pct.toFixed(1)}%`}
+                  {pct === null ? "-" : persen(pct / 100)}
                 </td>
               ))}
-              <td
-                className={`whitespace-nowrap border-l border-slate-200 bg-slate-100/80 px-3 py-2.5 text-right font-semibold ${
-                  pivot.expense_income_pct_year !== null &&
-                  pivot.expense_income_pct_year > 100
-                    ? "text-rose-600"
-                    : "text-slate-900"
-                }`}
-              >
+              <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums text-ink">
                 {pivot.expense_income_pct_year === null
                   ? "-"
-                  : `${pivot.expense_income_pct_year.toFixed(1)}%`}
+                  : persen(pivot.expense_income_pct_year / 100)}
               </td>
             </tr>
             <SummaryRow
@@ -154,7 +152,7 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
               values={pivot.grand_monthly_cashflow}
               yearValue={pivot.grand_year_cashflow}
               highlightNegative
-              borderTop="border-t border-slate-200"
+              borderTop="border-t border-hairline"
             />
             <SummaryRow
               label="Saldo"
@@ -163,7 +161,7 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
               yearValue={pivot.saldo_year}
               highlightNegative
               strong
-              borderTop="border-t border-slate-300"
+              borderTop="border-t border-hairline-strong"
             />
           </tfoot>
         </table>
@@ -177,9 +175,8 @@ function SummaryRow({
   subtitle,
   values,
   yearValue,
-  highlightNegative = false,
   strong = false,
-  borderTop = "border-t border-slate-200",
+  borderTop = "border-t border-hairline",
 }: {
   label: string;
   subtitle: string;
@@ -189,58 +186,61 @@ function SummaryRow({
   strong?: boolean;
   borderTop?: string;
 }) {
-  const rowBg = strong ? "bg-blue-50/70" : "bg-slate-50";
-  const stickyBg = strong ? "bg-blue-50" : "bg-slate-50";
+  const rowBg = strong ? "bg-mint-100" : "bg-canvas-soft";
+  const stickyBg = strong ? "bg-mint-100" : "bg-canvas-soft";
 
   return (
     <tr
       className={`${borderTop} ${rowBg} ${
-        strong ? "font-bold text-slate-900" : "font-semibold text-slate-800"
+        strong ? "font-bold text-ink" : "font-semibold text-body"
       }`}
     >
-      <td
-        className={`sticky left-0 z-10 border-r border-slate-200 ${stickyBg} px-3 py-2.5 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)]`}
+      <th
+        scope="row"
+        className={`sticky left-0 z-10 border-r border-hairline-strong ${stickyBg} px-3 py-2.5 text-left`}
       >
         <div>{label}</div>
-        <div className="text-[10px] font-normal text-slate-500">
+        <div
+          className={`text-[11px] font-normal ${
+            strong ? "text-forest" : "text-muted"
+          }`}
+        >
           {subtitle}
         </div>
-      </td>
+      </th>
       {values.map((val, idx) => (
         <td
           key={idx}
-          className={`whitespace-nowrap px-2.5 py-2.5 text-right ${
-            highlightNegative && val < 0 ? "text-rose-600" : ""
+          className={`whitespace-nowrap px-2.5 py-2.5 text-right text-sm tabular-nums ${
+            strong ? "font-bold" : "font-medium"
           }`}
         >
-          {val === 0 ? "-" : formatIDR(val)}
+          {val === 0 ? "-" : rupiah(val)}
         </td>
       ))}
-      <td
-        className={`whitespace-nowrap border-l border-slate-200 bg-slate-100/80 px-3 py-2.5 text-right ${
-          highlightNegative && yearValue < 0
-            ? "text-rose-600"
-            : strong
-              ? "text-blue-700"
-              : "text-slate-900"
-        }`}
-      >
-        {formatIDR(yearValue)}
+      <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums text-ink">
+        {rupiah(yearValue)}
       </td>
     </tr>
   );
 }
 
+const TX_DOT_COLORS: Record<TransactionType, string> = {
+  INCOME: "var(--color-tx-income)",
+  EXPENSE: "var(--color-tx-expense)",
+  INVESTMENT: "var(--color-tx-investment)",
+  DEBT_IN: "var(--color-tx-debt-in)",
+  DEBT_OUT: "var(--color-tx-debt-out)",
+};
+
 function FragmentGroup({
   pivot,
   group,
-  badgeClass,
   isOpen,
   onToggle,
 }: {
   pivot: PivotTable;
   group: PivotTable["groups"][number];
-  badgeClass: string;
   isOpen: boolean;
   onToggle: () => void;
 }) {
@@ -250,69 +250,70 @@ function FragmentGroup({
     <>
       <tr
         onClick={onToggle}
-        className="cursor-pointer bg-slate-50/70 font-semibold text-slate-900 transition-colors hover:bg-slate-100/80"
+        className="cursor-pointer border-b border-hairline bg-mint-50 font-bold text-forest transition-colors hover:bg-mint-100"
       >
-        <td className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50 px-3 py-2.5 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)]">
+        <th
+          scope="row"
+          className="sticky left-0 z-10 border-r border-hairline-strong bg-mint-50 px-3 py-2.5 text-left text-sm font-bold"
+        >
           <div className="flex items-center gap-2">
-            <span className="inline-block w-3 text-slate-500">
+            <span className="inline-block w-3" aria-hidden="true">
               {isOpen ? "▾" : "▸"}
             </span>
             <span
-              className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
-            >
-              {group.label}
-            </span>
-            <span className="text-[11px] font-normal text-slate-500">
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: TX_DOT_COLORS[group.type] }}
+            />
+            <span>{group.label}</span>
+            <span className="text-[11px] font-normal">
               ({group.categories.length})
             </span>
           </div>
-        </td>
+        </th>
         {group.monthly_totals.map((val, idx) => (
-          <td key={idx} className="whitespace-nowrap px-2.5 py-2.5 text-right">
+          <td
+            key={idx}
+            className="whitespace-nowrap px-2.5 py-2.5 text-right text-sm font-bold tabular-nums"
+          >
             {val === 0 ? (
-              <span className="font-normal text-slate-300">-</span>
+              <span className="font-normal text-forest/60">-</span>
             ) : (
-              formatIDR(val)
+              rupiah(val)
             )}
           </td>
         ))}
-        <td className="whitespace-nowrap border-l border-slate-200 bg-slate-100/60 px-3 py-2.5 text-right">
-          {formatIDR(group.year_total)}
+        <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums">
+          {rupiah(group.year_total)}
         </td>
       </tr>
 
       {isOpen && isIncome && (
-        <tr className="bg-emerald-50/40">
-          <td className="sticky left-0 z-10 border-r border-slate-200 bg-emerald-50 py-2 pl-6 pr-3 font-medium text-emerald-900 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)] sm:pl-8">
+        <tr className="border-b border-hairline bg-canvas">
+          <th
+            scope="row"
+            className="sticky left-0 z-10 border-r border-hairline-strong bg-canvas py-2 pl-6 pr-3 text-left font-medium text-body sm:pl-8"
+          >
             <div className="flex items-center gap-2">
               <span>Saldo Last Month</span>
-              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span className="rounded-chip bg-mint-50 px-1.5 py-0.5 text-[10px] font-bold text-forest">
                 Auto
               </span>
             </div>
-          </td>
+          </th>
           {pivot.saldo_last_month_monthly.map((val, idx) => (
             <td
               key={idx}
-              className={`whitespace-nowrap px-2.5 py-2 text-right font-medium ${
-                val < 0 ? "text-rose-600" : "text-emerald-800"
-              }`}
+              className="whitespace-nowrap px-2.5 py-2 text-right text-sm font-medium tabular-nums text-body"
             >
               {val === 0 ? (
-                <span className="text-slate-300">-</span>
+                <span className="text-faint">-</span>
               ) : (
-                formatIDR(val)
+                rupiah(val)
               )}
             </td>
           ))}
-          <td
-            className={`whitespace-nowrap border-l border-slate-200 bg-emerald-50/60 px-3 py-2 text-right font-semibold ${
-              pivot.saldo_last_month_year < 0
-                ? "text-rose-600"
-                : "text-emerald-900"
-            }`}
-          >
-            {formatIDR(pivot.saldo_last_month_year)}
+          <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-bold tabular-nums text-ink">
+            {rupiah(pivot.saldo_last_month_year)}
           </td>
         </tr>
       )}
@@ -321,31 +322,38 @@ function FragmentGroup({
         group.categories.map((row) => (
           <tr
             key={`${group.type}-${row.category}`}
-            className="hover:bg-slate-50/60"
+            className="group border-b border-hairline hover:bg-canvas-soft"
           >
-            <td className="sticky left-0 z-10 border-r border-slate-200 bg-white py-2 pl-6 pr-3 text-slate-700 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)] sm:pl-8">
+            <th
+              scope="row"
+              className="sticky left-0 z-10 border-r border-hairline-strong bg-canvas py-2 pl-6 pr-3 text-left font-medium text-body group-hover:bg-canvas-soft sm:pl-8"
+            >
               <div className="flex items-center gap-2">
                 <span
                   className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: row.color_code }}
+                  style={{
+                    backgroundColor: row.color_code?.trim()
+                      ? row.color_code
+                      : "var(--color-muted)",
+                  }}
                 />
                 <span className="truncate">{row.category}</span>
               </div>
-            </td>
+            </th>
             {row.monthly_amounts.map((val, idx) => (
               <td
                 key={idx}
-                className="whitespace-nowrap px-2.5 py-2 text-right text-slate-700"
+                className="whitespace-nowrap px-2.5 py-2 text-right text-sm font-medium tabular-nums text-body"
               >
                 {val === 0 ? (
-                  <span className="text-slate-300">-</span>
+                  <span className="text-faint">-</span>
                 ) : (
-                  formatIDR(val)
+                  rupiah(val)
                 )}
               </td>
             ))}
-            <td className="whitespace-nowrap border-l border-slate-200 bg-slate-50/40 px-3 py-2 text-right font-semibold text-slate-900">
-              {formatIDR(row.year_total)}
+            <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-bold tabular-nums text-ink">
+              {rupiah(row.year_total)}
             </td>
           </tr>
         ))}
@@ -391,30 +399,36 @@ function SubTotalRow({
 }) {
   return (
     <tr
-      className={`${
+      className={`border-b border-hairline ${
         emphasize
-          ? "bg-slate-100/70 font-bold text-slate-900"
-          : "bg-slate-50/60 font-semibold text-slate-800"
+          ? "bg-canvas-soft font-bold text-ink"
+          : "bg-canvas font-semibold text-body"
       }`}
     >
-      <td
-        className={`sticky left-0 z-10 border-r border-slate-200 ${
-          emphasize ? "bg-slate-100" : "bg-slate-50"
-        } py-2 pl-6 pr-3 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.06)] sm:pl-8`}
+      <th
+        scope="row"
+        className={`sticky left-0 z-10 border-r border-hairline-strong ${
+          emphasize ? "bg-canvas-soft" : "bg-canvas"
+        } py-2 pl-6 pr-3 text-left sm:pl-8`}
       >
         {label}
-      </td>
+      </th>
       {values.map((val, idx) => (
-        <td key={idx} className="whitespace-nowrap px-2.5 py-2 text-right">
+        <td
+          key={idx}
+          className={`whitespace-nowrap px-2.5 py-2 text-right text-sm tabular-nums ${
+            emphasize ? "font-bold" : "font-medium"
+          }`}
+        >
           {val === 0 ? (
-            <span className="font-normal text-slate-300">-</span>
+            <span className="font-normal text-faint">-</span>
           ) : (
-            formatIDR(val)
+            rupiah(val)
           )}
         </td>
       ))}
-      <td className="whitespace-nowrap border-l border-slate-200 bg-slate-100 px-3 py-2 text-right">
-        {formatIDR(yearValue)}
+      <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-bold tabular-nums text-ink">
+        {rupiah(yearValue)}
       </td>
     </tr>
   );

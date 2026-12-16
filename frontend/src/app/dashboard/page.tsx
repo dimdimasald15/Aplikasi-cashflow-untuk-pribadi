@@ -199,29 +199,33 @@ export default function DashboardPage() {
 
               <SmartInsightsPanel insights={analytics.insights} />
 
-              <CashflowLineChart
-                year={analytics.year}
-                data={analytics.line_series}
-              />
+              <div className="grid items-stretch gap-6 lg:grid-cols-3">
+                <div className="flex min-w-0 lg:col-span-2">
+                  <CashflowLineChart
+                    year={analytics.year}
+                    data={analytics.line_series}
+                  />
+                </div>
 
-              <ExpenseDonutChart
-                donut={analytics.expense_donut}
-                selectedYear={displayYear}
-                selectedMonthNumber={displayMonthNum}
-                availableYears={availableYears}
-                onChangeYear={(yr) => {
-                  setSelectedYear(yr);
-                  if (selectedMonthNum === null) {
-                    setSelectedMonthNum(displayMonthNum);
-                  }
-                }}
-                onChangeMonthNumber={(m) => {
-                  setSelectedMonthNum(m);
-                  if (selectedYear === null) {
-                    setSelectedYear(displayYear);
-                  }
-                }}
-              />
+                <ExpenseDonutChart
+                  donut={analytics.expense_donut}
+                  selectedYear={displayYear}
+                  selectedMonthNumber={displayMonthNum}
+                  availableYears={availableYears}
+                  onChangeYear={(yr) => {
+                    setSelectedYear(yr);
+                    if (selectedMonthNum === null) {
+                      setSelectedMonthNum(displayMonthNum);
+                    }
+                  }}
+                  onChangeMonthNumber={(m) => {
+                    setSelectedMonthNum(m);
+                    if (selectedYear === null) {
+                      setSelectedYear(displayYear);
+                    }
+                  }}
+                />
+              </div>
 
               <CashflowPivotTable pivot={analytics.pivot_table} />
             </>

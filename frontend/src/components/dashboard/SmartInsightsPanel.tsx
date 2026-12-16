@@ -1,10 +1,32 @@
 "use client";
 
-import { formatIDR } from "@/lib/format";
+import { formatIDR, persen } from "@/lib/format";
 import type { SmartInsights } from "@/types/transaction";
 
 interface SmartInsightsPanelProps {
   insights: SmartInsights;
+}
+
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+function formatPeriode(ym: string): string {
+  const [year, month] = ym.split("-");
+  const monthName = MONTH_LABELS[Number(month) - 1];
+  if (!year || !monthName) return ym;
+  return `${monthName} ${year}`;
 }
 
 export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
@@ -14,13 +36,13 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
   let deltaText = "Stabil (0%) vs bulan lalu";
   if (insights.expense_change_direction === "UP") {
     deltaBadgeClass = "bg-rose-50 text-rose-700 border border-rose-200";
-    deltaText = `Naik ${insights.expense_change_percentage.toFixed(1)}% vs ${insights.previous_month}`;
+    deltaText = `Naik ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "DOWN") {
     deltaBadgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
-    deltaText = `Turun ${insights.expense_change_percentage.toFixed(1)}% vs ${insights.previous_month}`;
+    deltaText = `Turun ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "NO_PREVIOUS") {
     deltaBadgeClass = "bg-amber-50 text-amber-700 border border-amber-200";
-    deltaText = `Belum ada pengeluaran di ${insights.previous_month}`;
+    deltaText = `Belum ada pengeluaran di ${formatPeriode(insights.previous_month)}`;
   }
 
   let ratioClass = "text-slate-900";
@@ -63,7 +85,8 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
               </p>
               <p className="mt-1 text-xs font-medium text-slate-600">
                 {formatIDR(insights.top_expense_amount)} (
-                {insights.top_expense_percentage.toFixed(1)}% dari total expense)
+                {persen(insights.top_expense_percentage / 100)} dari total
+                expense)
               </p>
             </>
           ) : (
@@ -75,7 +98,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
           <p className="text-xs font-medium text-slate-500">
-            Perubahan Pengeluaran Bulanan
+            Pengeluaran Bulan Ini
           </p>
           <p className="mt-1.5 text-lg font-bold text-slate-900">
             {formatIDR(insights.current_month_expense)}
@@ -88,7 +111,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
-            Bulan sebelumnya ({insights.previous_month}):{" "}
+            Bulan sebelumnya ({formatPeriode(insights.previous_month)}):{" "}
             {formatIDR(insights.previous_month_expense)}
           </p>
         </div>
@@ -99,7 +122,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
           </p>
           <p className={`mt-1.5 text-lg font-bold ${ratioClass}`}>
             {insights.has_income
-              ? `${insights.savings_investment_ratio.toFixed(1)}%`
+              ? persen(insights.savings_investment_ratio / 100)
               : "N/A"}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">

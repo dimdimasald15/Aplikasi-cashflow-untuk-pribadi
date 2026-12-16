@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatIDR } from "@/lib/format";
+import { rupiah } from "@/lib/format";
 import type { MonthlyLinePoint } from "@/types/transaction";
 
 interface CashflowLineChartProps {
@@ -19,17 +19,10 @@ interface CashflowLineChartProps {
 }
 
 function formatAxisCompact(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(1)}M`;
-  }
-  if (abs >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}jt`;
-  }
-  if (abs >= 1_000) {
-    return `${(value / 1_000).toFixed(0)}rb`;
-  }
-  return String(value);
+  const jt = (value / 1_000_000).toLocaleString("id-ID", {
+    maximumFractionDigits: 1,
+  });
+  return `${jt.replace("-", "−")} jt`;
 }
 
 interface TooltipPayloadEntry {
@@ -52,20 +45,20 @@ function CustomLineTooltip({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg">
-      <p className="mb-2 font-semibold text-slate-900">{label}</p>
+    <div className="rounded-card border border-hairline-strong bg-canvas px-3 py-2 text-xs shadow-overlay">
+      <p className="mb-2 font-bold text-ink">{label}</p>
       <ul className="space-y-1">
         {payload.map((entry, idx) => (
           <li key={idx} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-1.5 text-slate-600">
+            <span className="flex items-center gap-1.5 text-body">
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: entry.color ?? "#64748b" }}
+                style={{ backgroundColor: entry.color ?? "var(--color-muted)" }}
               />
               {entry.name}
             </span>
-            <span className="font-semibold text-slate-900">
-              {formatIDR(Number(entry.value ?? 0))}
+            <span className="font-semibold tabular-nums text-ink">
+              {rupiah(Number(entry.value ?? 0))}
             </span>
           </li>
         ))}
@@ -76,75 +69,86 @@ function CustomLineTooltip({
 
 export function CashflowLineChart({ year, data }: CashflowLineChartProps) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="flex min-w-0 flex-1 flex-col rounded-card border border-hairline-strong bg-canvas p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+        <p className="text-xs font-bold tracking-wider text-muted uppercase">
+          Grafik Tren
+        </p>
+        <h2 className="mt-1 text-xl font-bold text-ink">
           Tren Cashflow Bulanan ({year})
         </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
+        <p className="mt-0.5 text-sm text-muted">
           Grafik garis melengkung 4 metrik konsisten: Total Income (Net Income +
           Saldo Last Month), Net Income, Total Expenses, dan Surplus/Defisit
           (Net Income − Total Expenses).
         </p>
       </div>
 
-      <div className="h-72 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+      <div
+        className="relative min-h-72 w-full flex-1"
+        role="img"
+        aria-label={`Grafik tren cashflow bulanan ${year}; data lengkap ada di tabel pivot di bawah`}
+      >
+        <ResponsiveContainer className="absolute inset-0" width="100%" height="100%">
           <LineChart
             data={data}
             margin={{ top: 8, right: 16, left: 4, bottom: 8 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <CartesianGrid vertical={false} stroke="var(--color-hairline)" />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              axisLine={{ stroke: "#cbd5e1" }}
+              tick={{ fontSize: 12, fill: "var(--color-muted)" }}
+              axisLine={{ stroke: "var(--color-hairline-strong)" }}
               tickLine={false}
             />
             <YAxis
               tickFormatter={formatAxisCompact}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 12, fill: "var(--color-muted)" }}
               axisLine={false}
               tickLine={false}
               width={54}
             />
             <Tooltip content={<CustomLineTooltip />} />
-            <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+            <Legend
+              formatter={(label) => <span className="text-body">{label}</span>}
+              wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+            />
             <Line
               type="monotone"
               dataKey="total_income"
               name="Total Income"
-              stroke="#16a34a"
+              stroke="var(--color-chart-income)"
               strokeWidth={2.5}
-              dot={{ r: 3 }}
-              activeDot={{ r: 5 }}
-            />
-            <Line
-              type="monotone"
-              dataKey="total_expenses"
-              name="Total Expenses"
-              stroke="#e11d48"
-              strokeWidth={2.5}
-              dot={{ r: 3 }}
-              activeDot={{ r: 5 }}
+              dot={false}
+              activeDot={{ r: 4 }}
             />
             <Line
               type="monotone"
               dataKey="net_income"
               name="Net Income"
-              stroke="#2563eb"
+              stroke="var(--color-chart-net-income)"
+              strokeDasharray="6 4"
               strokeWidth={2.5}
-              dot={{ r: 3 }}
-              activeDot={{ r: 5 }}
+              dot={false}
+              activeDot={{ r: 4 }}
+            />
+            <Line
+              type="monotone"
+              dataKey="total_expenses"
+              name="Total Expenses"
+              stroke="var(--color-chart-expense)"
+              strokeWidth={2.5}
+              dot={false}
+              activeDot={{ r: 4 }}
             />
             <Line
               type="monotone"
               dataKey="cash_surplus_deficit"
               name="Surplus / Defisit"
-              stroke="#f59e0b"
+              stroke="var(--color-chart-surplus)"
               strokeWidth={2.5}
-              dot={{ r: 3 }}
-              activeDot={{ r: 5 }}
+              dot={false}
+              activeDot={{ r: 4 }}
             />
           </LineChart>
         </ResponsiveContainer>
