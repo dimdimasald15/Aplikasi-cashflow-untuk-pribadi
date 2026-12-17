@@ -6,6 +6,15 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import {
+  BulkCategoryDialog,
+  BulkCreateCategories,
+  bulkDanger,
+  bulkPrimary,
+  bulkSecondary,
+  defaultCategoryColor,
+  focusRing,
+} from "./BulkCategories";
+import {
   TRANSACTION_TYPES,
   type Category,
   type CategoryPayload,
@@ -17,16 +26,27 @@ interface CategoriesResponse {
 }
 
 const COLOR_PRESETS = [
-  "#ef4444",
-  "#f97316",
-  "#eab308",
-  "#16a34a",
-  "#0ea5e9",
-  "#3b82f6",
-  "#8b5cf6",
-  "#ec4899",
-  "#64748b",
+  defaultCategoryColor,
+  "#00482f",
+  "#4b99e6",
+  "#005fb9",
+  "#8dc63f",
+  "#a8ea4c",
+  "#64666a",
+  "#3d4045",
+  "#b7ecda",
+  "#9ae600",
 ];
+
+const typeDot: Record<TransactionType, string> = {
+  INCOME: "bg-tx-income",
+  EXPENSE: "bg-tx-expense",
+  INVESTMENT: "bg-tx-investment",
+  DEBT_IN: "bg-tx-debt-in",
+  DEBT_OUT: "bg-tx-debt-out",
+};
+const field = `mt-1 block w-full rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`;
+const lockedMessage = "Kategori terkunci. Aktifkan 'Bisa diubah' untuk mengedit atau menghapus.";
 
 export default function CategoriesPage() {
   const { user } = useAuth();
@@ -38,13 +58,23 @@ export default function CategoriesPage() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [name, setName] = useState("");
   const [type, setType] = useState<TransactionType>("EXPENSE");
-  const [colorCode, setColorCode] = useState("#3b82f6");
+  const [colorCode, setColorCode] = useState(defaultCategoryColor);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deletingCat, setDeletingCat] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteFailures, setBulkDeleteFailures] = useState<string[]>([]);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+
+  const editableCategories = categories.filter((category) => category.is_default);
+  const selected = new Set(selectedIds);
+  const selectedCategories = editableCategories.filter((category) => selected.has(category.id));
 
   const loadCategories = useCallback(async () => {
     if (!user) return;
@@ -87,7 +117,7 @@ export default function CategoriesPage() {
     setEditing(null);
     setName("");
     setType(defaultType);
-    setColorCode("#3b82f6");
+    setColorCode(defaultCategoryColor);
     setFormError(null);
     setFormOpen(true);
   }
@@ -116,6 +146,7 @@ export default function CategoriesPage() {
       setCategories((prev) =>
         prev.map((item) => (item.id === cat.id ? updated : item))
       );
+      if (!updated.is_default) setSelectedIds((ids) => ids.filter((id) => id !== cat.id));
     } catch (err) {
       setError(
         err instanceof Error
@@ -175,6 +206,7 @@ export default function CategoriesPage() {
       await apiFetch(`/api/v1/categories/${deletingCat.id}`, {
         method: "DELETE",
       });
+      setSelectedIds((ids) => ids.filter((id) => id !== deletingCat.id));
       setDeletingCat(null);
       await loadCategories();
     } catch (err) {
@@ -186,41 +218,111 @@ export default function CategoriesPage() {
     }
   }
 
+  function toggleSelection(id: string) {
+    setSelectedIds((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
+  }
+
+  function handleBulkCreated(created: Category[], pending: number) {
+    if (created.length) {
+      setCategories((current) => [...current, ...created].sort((a, b) =>
+        Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name)
+      ));
+    }
+    setBulkNotice(`${created.length} kategori ditambahkan.${pending ? ` ${pending} belum tersimpan.` : ""}`);
+  }
+
+  async function handleBulkDelete() {
+    if (bulkDeleting || !selectedCategories.length) return;
+    setBulkDeleting(true);
+    setBulkDeleteFailures([]);
+    setBulkNotice(null);
+    const deleted = new Set<string>();
+    const failures: string[] = [];
+    for (const category of selectedCategories) {
+      try {
+        await apiFetch(`/api/v1/categories/${category.id}`, { method: "DELETE" });
+        deleted.add(category.id);
+      } catch (error) {
+        failures.push(`${category.name}: ${error instanceof Error ? error.message : "Gagal menghapus kategori."}`);
+      }
+    }
+    setCategories((current) => current.filter((category) => !deleted.has(category.id)));
+    setSelectedIds((ids) => ids.filter((id) => !deleted.has(id)));
+    setBulkDeleteFailures(failures);
+    setBulkNotice(`${deleted.size} kategori dihapus.${failures.length ? ` ${failures.length} gagal dihapus.` : ""}`);
+    setBulkDeleting(false);
+    if (!failures.length) setBulkDeleteOpen(false);
+  }
+
   return (
     <ProtectedRoute>
       <AppShell>
         <div className="space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Kategori Transaksi (5 Tipe)
+              <h1 className="text-[28px] font-bold leading-tight text-ink">
+                Kategori transaksi
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Semua kategori disimpan per akun. Toggle{" "}
-                <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold text-slate-800">
-                  is_default
-                </code>{" "}
-                <strong>On</strong> untuk mengizinkan Edit/Hapus, atau{" "}
-                <strong>Off</strong> untuk mengunci kategori.
+              <p className="mt-1 text-sm text-body">
+                Kelola kategori per tipe transaksi. Aktifkan “Bisa diubah” untuk mengubah atau menghapus kategori.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => openCreate()}
-              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-            >
-              + Tambah Kategori
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={bulkSecondary} disabled={loading} onClick={() => {
+                setBulkNotice(null);
+                setBulkCreateOpen(true);
+              }}>Tambah massal</button>
+              <button
+                type="button"
+                onClick={() => openCreate()}
+                className={bulkPrimary}
+              >
+                + Tambah Kategori
+              </button>
+            </div>
           </div>
 
+          {bulkNotice && <p role="status" className="text-sm text-body">{bulkNotice}</p>}
+          {editableCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline-strong bg-canvas px-3 py-2">
+              <label className="flex items-center gap-2 text-sm text-body">
+                <input
+                  type="checkbox"
+                  checked={selectedCategories.length === editableCategories.length}
+                  ref={(input) => {
+                    if (input) input.indeterminate = selectedCategories.length > 0 && selectedCategories.length < editableCategories.length;
+                  }}
+                  onChange={(event) => setSelectedIds(event.target.checked ? editableCategories.map(({ id }) => id) : [])}
+                  className={`size-4 accent-primary ${focusRing}`}
+                />
+                Pilih semua kategori yang bisa dihapus
+              </label>
+              {selectedCategories.length > 0 && (
+                <>
+                  <span className="text-sm tabular-nums text-body">{selectedCategories.length} dipilih</span>
+                  <button
+                    type="button"
+                    className={bulkDanger}
+                    onClick={() => {
+                      setBulkDeleteFailures([]);
+                      setBulkDeleteOpen(true);
+                    }}
+                  >
+                    Hapus terpilih
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div role="alert" className="rounded-card border border-danger bg-canvas p-4 text-sm text-danger">
               {error}
             </div>
           )}
 
           {loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div role="status" className="rounded-2xl border border-hairline-strong bg-canvas p-8 text-center text-sm text-muted">
               Memuat kategori...
             </div>
           ) : (
@@ -230,30 +332,31 @@ export default function CategoriesPage() {
                 return (
                   <section
                     key={t.value}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="rounded-2xl border border-hairline-strong bg-canvas p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${t.badgeClass}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-transparent bg-mint-50 px-2.5 py-0.5 text-xs font-semibold text-forest"
                         >
+                          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${typeDot[t.value]}`} />
                           {t.label}
                         </span>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted">
                           {t.description}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => openCreate(t.value)}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        className={`text-xs font-semibold text-primary hover:underline ${focusRing}`}
                       >
                         + Tambah di {t.label}
                       </button>
                     </div>
 
                     {items.length === 0 ? (
-                      <p className="mt-3 text-xs text-slate-400">
+                      <p className="mt-3 text-xs text-muted">
                         Belum ada kategori untuk tipe ini.
                       </p>
                     ) : (
@@ -264,19 +367,28 @@ export default function CategoriesPage() {
                           return (
                             <div
                               key={cat.id}
-                              className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                              className={`flex items-center justify-between gap-3 rounded-xl border border-hairline-strong px-3.5 py-2.5 transition-colors ${
                                 isUnlocked
-                                  ? "border-slate-200 bg-white"
-                                  : "border-slate-200 bg-slate-50/90"
+                                  ? "bg-canvas"
+                                  : "bg-canvas-soft"
                               }`}
                             >
-                              <div className="min-w-0 flex-1">
+                               <input
+                                 type="checkbox"
+                                 aria-label={`Pilih kategori ${cat.name}`}
+                                 title={isUnlocked ? "Pilih untuk hapus massal" : "Kategori terkunci"}
+                                 checked={isUnlocked && selected.has(cat.id)}
+                                 disabled={!isUnlocked || isToggling}
+                                 onChange={() => toggleSelection(cat.id)}
+                                 className={`size-4 shrink-0 accent-primary disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+                               />
+                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                   <span
                                     className="h-3 w-3 shrink-0 rounded-full"
                                     style={{ backgroundColor: cat.color_code }}
                                   />
-                                  <span className="truncate text-sm font-medium text-slate-800">
+                                  <span className="truncate text-sm font-medium text-ink">
                                     {cat.name}
                                   </span>
                                 </div>
@@ -284,11 +396,11 @@ export default function CategoriesPage() {
                                   <span
                                     className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                       isUnlocked
-                                        ? "bg-emerald-50 text-emerald-700"
-                                        : "bg-slate-200 text-slate-600"
+                                        ? "bg-mint-50 text-forest"
+                                        : "bg-hairline text-muted"
                                     }`}
                                   >
-                                    {isUnlocked ? "Aktif (CRUD)" : "Terkunci"}
+                                    {isUnlocked ? "Bisa diubah" : "Terkunci"}
                                   </span>
                                 </div>
                               </div>
@@ -298,22 +410,22 @@ export default function CategoriesPage() {
                                   type="button"
                                   role="switch"
                                   aria-checked={isUnlocked}
-                                  aria-label={`Toggle is_default ${cat.name}`}
+                                  aria-label={`Izin mengubah kategori ${cat.name}`}
                                   title={
                                     isUnlocked
-                                      ? "is_default: ON (Klik untuk mengunci)"
-                                      : "is_default: OFF (Klik untuk membuka CRUD)"
+                                      ? "Kunci kategori"
+                                      : "Izinkan kategori diubah"
                                   }
                                   disabled={isToggling}
                                   onClick={() => handleToggleDefault(cat)}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-wait disabled:opacity-60 ${
+                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60 ${focusRing} ${
                                     isUnlocked
-                                      ? "bg-emerald-500"
-                                      : "bg-slate-300"
+                                      ? "bg-primary"
+                                      : "bg-hairline-strong"
                                   }`}
                                 >
                                   <span
-                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas transition-transform motion-reduce:transition-none ${
                                       isUnlocked
                                         ? "translate-x-4"
                                         : "translate-x-0"
@@ -321,19 +433,19 @@ export default function CategoriesPage() {
                                   />
                                 </button>
 
-                                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2 text-xs">
+                                <div className="flex items-center gap-1.5 border-l border-hairline pl-2 text-xs">
                                   <button
                                     type="button"
                                     disabled={!isUnlocked}
                                     onClick={() => openEdit(cat)}
                                     title={
                                       isUnlocked
-                                        ? "Edit kategori"
-                                        : "Terkunci (aktifkan is_default untuk edit)"
+                                        ? "Ubah kategori"
+                                        : lockedMessage
                                     }
-                                    className="font-medium text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-300 disabled:no-underline"
+                                    className={`font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
                                   >
-                                    Edit
+                                    Ubah
                                   </button>
                                   <button
                                     type="button"
@@ -342,9 +454,9 @@ export default function CategoriesPage() {
                                     title={
                                       isUnlocked
                                         ? "Hapus kategori"
-                                        : "Terkunci (aktifkan is_default untuk hapus)"
+                                        : lockedMessage
                                     }
-                                    className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-300 disabled:no-underline"
+                                    className={`font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
                                   >
                                     Hapus
                                   </button>
@@ -362,33 +474,54 @@ export default function CategoriesPage() {
           )}
         </div>
 
+        {bulkCreateOpen && <BulkCreateCategories onClose={() => setBulkCreateOpen(false)} onCreated={handleBulkCreated} />}
+        {bulkDeleteOpen && (
+          <BulkCategoryDialog title={`Hapus ${selectedCategories.length} kategori terpilih?`} busy={bulkDeleting} onClose={() => setBulkDeleteOpen(false)}>
+            <p className="mt-2 text-sm text-body">
+              Kategori terpilih akan dihapus. Transaksi lama yang memakai kategori ini tetap tersimpan.
+            </p>
+            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto break-words text-sm text-body">
+              {selectedCategories.map((category) => <li key={category.id}>{category.name}</li>)}
+            </ul>
+            {bulkDeleteFailures.length > 0 && (
+              <ul role="alert" className="mt-3 max-h-40 space-y-1 overflow-y-auto break-words rounded-card border border-danger bg-canvas p-3 text-sm text-danger">
+                {bulkDeleteFailures.map((message, index) => <li key={index}>{message}</li>)}
+              </ul>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" disabled={bulkDeleting} className={bulkSecondary} onClick={() => setBulkDeleteOpen(false)}>Batal</button>
+              <button type="button" disabled={bulkDeleting || !selectedCategories.length} className={bulkDanger} onClick={handleBulkDelete}>
+                {bulkDeleting ? "Menghapus…" : bulkDeleteFailures.length ? "Coba lagi" : "Ya, hapus"}
+              </button>
+            </div>
+          </BulkCategoryDialog>
+        )}
+
         {formOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4">
+            <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-card border border-hairline-strong bg-canvas p-6 shadow-overlay">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-ink">
                   {editing ? "Edit Kategori" : "Tambah Kategori"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+                  className={bulkSecondary}
                 >
                   Tutup
                 </button>
               </div>
 
               {formError && (
-                <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div role="alert" className="mt-4 rounded-card border border-danger p-3 text-sm text-danger">
                   {formError}
                 </div>
               )}
 
               {editing && (
-                <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
-                  Mengubah nama atau tipe kategori akan otomatis memperbarui
-                  seluruh transaksi terkait agar tetap sinkron di halaman
-                  Transaksi dan Pivot Table.
+                <div className="mt-4 rounded-card bg-mint-50 p-3 text-xs text-forest">
+                  Jika nama atau tipe diubah, transaksi dengan kategori ini ikut diperbarui.
                 </div>
               )}
 
@@ -396,7 +529,7 @@ export default function CategoriesPage() {
                 <div>
                   <label
                     htmlFor="cat-type"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-sm font-medium text-body"
                   >
                     Tipe Klasifikasi
                   </label>
@@ -404,7 +537,7 @@ export default function CategoriesPage() {
                     id="cat-type"
                     value={type}
                     onChange={(e) => setType(e.target.value as TransactionType)}
-                    className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className={field}
                   >
                     {TRANSACTION_TYPES.map((t) => (
                       <option key={t.value} value={t.value}>
@@ -417,7 +550,7 @@ export default function CategoriesPage() {
                 <div>
                   <label
                     htmlFor="cat-name"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-sm font-medium text-body"
                   >
                     Nama Kategori
                   </label>
@@ -429,12 +562,12 @@ export default function CategoriesPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Contoh: Freelance, Reksadana, Ngopi"
-                    className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className={field}
                   />
                 </div>
 
                 <div>
-                  <span className="block text-sm font-medium text-slate-700">
+                  <span className="block text-sm font-medium text-body">
                     Warna Label
                   </span>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -444,10 +577,11 @@ export default function CategoriesPage() {
                         type="button"
                         onClick={() => setColorCode(preset)}
                         aria-label={`Pilih warna ${preset}`}
-                        className={`h-7 w-7 rounded-full border-2 transition-transform ${
+                        aria-pressed={colorCode.toLowerCase() === preset}
+                        className={`h-7 w-7 rounded-full border-2 ${focusRing} ${
                           colorCode.toLowerCase() === preset
-                            ? "scale-110 border-slate-900"
-                            : "border-transparent"
+                            ? "border-ink"
+                            : "border-hairline-strong"
                         }`}
                         style={{ backgroundColor: preset }}
                       />
@@ -456,7 +590,9 @@ export default function CategoriesPage() {
                       type="color"
                       value={colorCode}
                       onChange={(e) => setColorCode(e.target.value)}
-                      className="h-8 w-10 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+                      aria-label="Pilih warna custom"
+                      title="Warna custom"
+                      className={`h-8 w-10 cursor-pointer rounded-ctrl border border-hairline-strong bg-canvas p-0.5 ${focusRing}`}
                     />
                   </div>
                 </div>
@@ -466,14 +602,14 @@ export default function CategoriesPage() {
                     type="button"
                     onClick={() => setFormOpen(false)}
                     disabled={submitting}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className={bulkSecondary}
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    className={bulkPrimary}
                   >
                     {submitting ? "Menyimpan..." : "Simpan"}
                   </button>
@@ -484,14 +620,14 @@ export default function CategoriesPage() {
         )}
 
         {deletingCat && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-              <h2 className="text-base font-bold text-slate-900">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4">
+            <div className="w-full max-w-sm rounded-card border border-hairline-strong bg-canvas p-6 shadow-overlay">
+              <h2 className="text-base font-bold text-ink">
                 Hapus Kategori?
               </h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-body">
                 Kategori{" "}
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-ink">
                   {deletingCat.name}
                 </span>{" "}
                 akan dihapus. Transaksi lama yang sudah memakai nama kategori ini
@@ -502,7 +638,7 @@ export default function CategoriesPage() {
                   type="button"
                   onClick={() => setDeletingCat(null)}
                   disabled={deleting}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className={bulkSecondary}
                 >
                   Batal
                 </button>
@@ -510,7 +646,7 @@ export default function CategoriesPage() {
                   type="button"
                   onClick={handleConfirmDelete}
                   disabled={deleting}
-                  className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                  className={bulkDanger}
                 >
                   {deleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>
