@@ -9,6 +9,8 @@ const MAX_DIMENSION_PX = 1600;
 const JPEG_QUALITY = 0.85;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp)$/i;
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft disabled:bg-hairline disabled:text-faint ${focusRing}`;
 
 interface PreparedImage {
   file: File;
@@ -129,14 +131,14 @@ export function ReceiptScannerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="receipt-scanner-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Scan Struk Belanja (OCR)
+            <h2 id="receipt-scanner-title" className="text-xl font-bold text-ink">
+              Pindai struk belanja
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-sm text-muted">
               Unggah foto struk (JPG/JPEG, PNG, WebP, maks 2 MB). Foto otomatis
               dikompresi sebelum diproses AI.
             </p>
@@ -146,7 +148,7 @@ export function ReceiptScannerModal({
             onClick={onClose}
             aria-label="Tutup"
             disabled={scanning}
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-ctrl text-muted hover:bg-canvas-soft disabled:bg-hairline disabled:text-faint ${focusRing}`}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -165,7 +167,7 @@ export function ReceiptScannerModal({
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div role="alert" className="mt-4 rounded-card border border-danger p-3 text-sm text-danger">
             {error}
           </div>
         )}
@@ -202,13 +204,13 @@ export function ReceiptScannerModal({
                 setDragActive(false);
               }}
               onDrop={handleDrop}
-              className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+              className={`flex flex-col items-center justify-center rounded-card border border-dashed px-4 py-6 text-center ${
                 dragActive
-                  ? "border-blue-500 bg-blue-50/70"
-                  : "border-slate-300 bg-slate-50/60"
+                  ? "border-primary bg-mint-100"
+                  : "border-primary bg-mint-50"
               }`}
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+              <div className="flex size-12 items-center justify-center rounded-full bg-mint-100 text-forest">
                 <svg
                   className="h-6 w-6"
                   fill="none"
@@ -228,20 +230,20 @@ export function ReceiptScannerModal({
                   />
                 </svg>
               </div>
-              <p className="mt-3 text-sm font-semibold text-slate-800">
+              <p className="mt-3 text-sm font-bold text-forest">
                 {preparing
                   ? "Mengompresi gambar struk..."
-                  : "Seret & lepas gambar struk di sini"}
+                  : "Seret foto struk ke sini atau pilih file"}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Atau pilih file dari perangkat / gunakan kamera langsung
+              <p className="mt-1 text-xs text-forest">
+                JPG, PNG, WebP · Maks. 2 MB
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   disabled={preparing || scanning}
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                  className={outlineButton}
                 >
                   Pilih Gambar
                 </button>
@@ -249,7 +251,7 @@ export function ReceiptScannerModal({
                   type="button"
                   disabled={preparing || scanning}
                   onClick={() => cameraInputRef.current?.click()}
-                  className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-60"
+                  className={outlineButton}
                 >
                   Ambil Foto Kamera
                 </button>
@@ -257,7 +259,7 @@ export function ReceiptScannerModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+              <div className="relative overflow-hidden rounded-card border border-hairline-strong bg-canvas-soft">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={prepared.previewUrl}
@@ -265,40 +267,38 @@ export function ReceiptScannerModal({
                   className="mx-auto max-h-72 w-auto object-contain"
                 />
                 {scanning && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/60 text-white backdrop-blur-[1px]">
-                    <span className="h-8 w-8 animate-spin rounded-full border-4 border-white/30 border-t-white" />
-                    <p className="mt-3 text-sm font-semibold">
-                      Mengekstrak item & total struk...
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-200">
-                      Gemini Flash Vision AI sedang menganalisis
+                  <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-canvas-soft px-3 text-center text-body">
+                    <span aria-hidden="true" className="h-3 w-28 rounded-sm bg-hairline" />
+                    <span aria-hidden="true" className="h-3 w-20 rounded-sm bg-hairline" />
+                    <p className="mt-1 text-sm font-bold">
+                      Membaca struk…
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-hairline-strong bg-canvas-soft px-3 py-2 text-xs text-body">
                 <div>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-bold tabular-nums text-ink">
                     {prepared.width} x {prepared.height}px
                   </span>{" "}
                   · Ukuran siap kirim:{" "}
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-bold tabular-nums text-ink">
                     {formatFileSize(prepared.compressedSize)}
                   </span>
                   {prepared.originalSize > prepared.compressedSize && (
-                    <span className="text-slate-400">
+                    <span className="text-muted">
                       {" "}
                       (asli {formatFileSize(prepared.originalSize)})
                     </span>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={scanning}
                     onClick={() => fileInputRef.current?.click()}
-                    className="font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                    className={outlineButton}
                   >
                     Ganti File
                   </button>
@@ -306,7 +306,7 @@ export function ReceiptScannerModal({
                     type="button"
                     disabled={scanning}
                     onClick={() => cameraInputRef.current?.click()}
-                    className="font-semibold text-slate-700 hover:text-slate-900 disabled:opacity-50"
+                    className={outlineButton}
                   >
                     Foto Ulang
                   </button>
@@ -316,12 +316,12 @@ export function ReceiptScannerModal({
           )}
         </div>
 
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
             disabled={scanning}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className={outlineButton}
           >
             Batal
           </button>
@@ -329,9 +329,9 @@ export function ReceiptScannerModal({
             type="button"
             onClick={handleScanSubmit}
             disabled={!prepared || preparing || scanning}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`min-h-11 rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-deep disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint ${focusRing}`}
           >
-            {scanning ? "Memproses OCR..." : "Ekstrak Data Struk"}
+            {scanning ? "Membaca struk…" : "Pindai struk"}
           </button>
         </div>
       </div>

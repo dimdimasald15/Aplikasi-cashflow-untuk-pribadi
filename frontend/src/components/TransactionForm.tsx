@@ -20,6 +20,15 @@ interface TransactionFormProps {
   onCancel: () => void;
 }
 
+const fieldClass = "mt-1 block min-h-11 w-full min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+
+function formatAmountInput(amount: string) {
+  const [whole, fraction] = amount.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return fraction === undefined ? grouped : `${grouped},${fraction}`;
+}
+
 function extractDateInputFromISO(rawTimestamp?: string): string {
   if (!rawTimestamp) return todayDateInput();
   const trimmed = rawTimestamp.trim();
@@ -127,12 +136,31 @@ export function TransactionForm({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editedOcrFields, setEditedOcrFields] = useState<Partial<Record<"amount" | "date" | "type" | "category" | "notes", true>>>({});
+  const isOcrCategory = Boolean(ocrDraft && filteredCategories.some((item) =>
+    item.name === category && (item.id === ocrDraft.suggested_category_id ||
+      item.name.toLowerCase() === ocrDraft.suggested_category_name?.trim().toLowerCase())
+  ));
+
+  function markOcrFieldEdited(field: keyof typeof editedOcrFields) {
+    if (ocrDraft && !isEditing) setEditedOcrFields((edited) => ({ ...edited, [field]: true }));
+  }
+
+  function ocrChip(field: keyof typeof editedOcrFields, hasValue: boolean) {
+    return ocrDraft && !isEditing && hasValue && !editedOcrFields[field] ? (
+      <span className="ml-2 inline-block rounded-chip bg-lime-panel px-2 py-0.5 text-xs font-bold text-forest">
+        Diisi dari struk
+      </span>
+    ) : null;
+  }
 
   function handleTypeChange(nextType: TransactionType) {
+    if (nextType !== txType) markOcrFieldEdited("type");
     setTxType(nextType);
     const matching = categories.filter((c) => c.type === nextType);
     if (!matching.some((c) => c.name === category)) {
       setCategory(matching[0]?.name ?? "");
+      markOcrFieldEdited("category");
     }
   }
 
@@ -141,8 +169,8 @@ export function TransactionForm({
     setError(null);
 
     const parsedAmount = Number(amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError("Nominal harus lebih besar dari 0.");
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 1) {
+      setError("Nominal minimal Rp 1.");
       return;
     }
     if (!category.trim()) {
@@ -188,16 +216,17 @@ export function TransactionForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="transaction-form-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">
-            {isEditing ? "Edit Transaksi" : "Tambah Transaksi"}
+          <h2 id="transaction-form-title" className="text-xl font-bold text-ink">
+            {isEditing ? "Ubah transaksi" : "Tambah transaksi"}
           </h2>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+            aria-label="Tutup form transaksi"
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-ctrl text-muted hover:bg-canvas-soft ${focusRing}`}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -216,27 +245,27 @@ export function TransactionForm({
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div role="alert" className="mt-4 rounded-card border border-danger p-3 text-sm text-danger">
             {error}
           </div>
         )}
 
         {ocrDraft && !isEditing && (
-          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-slate-700">
-            <p className="font-semibold text-blue-900">
+          <div className="mt-4 rounded-card bg-mint-50 p-3 text-xs text-forest">
+            <p className="font-bold">
               Data diisi otomatis dari hasil Scan Struk (OCR)
             </p>
-            <p className="mt-0.5 text-blue-800/80">
+            <p className="mt-0.5">
               Silakan tinjau atau ubah nilai sebelum menekan Simpan Transaksi.
               {ocrDraft.receipt_url && (
-                <span className="ml-1 font-medium text-emerald-700">
+                <span className="ml-1">
                   Foto nota otomatis dilampirkan ke transaksi.
                 </span>
               )}
             </p>
             {ocrDraft.raw_items.length > 0 && (
-              <div className="mt-2 max-h-28 overflow-y-auto rounded-lg border border-blue-100 bg-white/90 px-2.5 py-2">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <div className="mt-2 max-h-28 overflow-y-auto rounded-card border border-hairline bg-canvas px-2.5 py-2">
+                <p className="mb-1 text-xs font-bold tracking-wide text-muted uppercase">
                   Item Terbaca ({ocrDraft.raw_items.length})
                 </p>
                 <ul className="space-y-1">
@@ -245,10 +274,10 @@ export function TransactionForm({
                       key={`${item.name}-${idx}`}
                       className="flex items-center justify-between gap-2 text-[11px]"
                     >
-                      <span className="truncate text-slate-700">
+                      <span className="truncate text-body">
                         {item.name || "Item"}
                       </span>
-                      <span className="shrink-0 font-medium text-slate-900">
+                      <span className="shrink-0 font-medium tabular-nums text-ink">
                         {formatIDR(item.price)}
                       </span>
                     </li>
@@ -261,8 +290,8 @@ export function TransactionForm({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <span className="block text-sm font-medium text-slate-700">
-              Tipe Klasifikasi
+            <span className="block text-xs font-bold text-body">
+              Tipe transaksi {ocrChip("type", Boolean(ocrDraft?.suggested_type))}
             </span>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {TRANSACTION_TYPES.map((t) => {
@@ -272,15 +301,16 @@ export function TransactionForm({
                     key={t.value}
                     type="button"
                     onClick={() => handleTypeChange(t.value)}
-                    className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                    aria-pressed={selected}
+                    className={`min-h-11 rounded-ctrl border px-3 py-2 text-left text-xs font-bold ${focusRing} ${
                       selected
-                        ? "border-blue-600 bg-blue-50 text-blue-700"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        ? "border-primary bg-mint-50 text-forest"
+                        : "border-hairline-strong bg-canvas text-body hover:bg-canvas-soft"
                     }`}
                   >
                     <div>{t.label}</div>
-                    <div className="mt-0.5 text-[10px] font-normal text-slate-500">
-                      {t.cashDirection === "+" ? "+ Saldo Kas" : "- Saldo Kas"}
+                    <div className="mt-0.5 text-xs font-normal">
+                      {t.cashDirection === "+" ? "+ Saldo Kas" : "− Saldo Kas"}
                     </div>
                   </button>
                 );
@@ -291,21 +321,43 @@ export function TransactionForm({
           <div>
             <label
               htmlFor="tx-amount"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-xs font-bold text-body"
             >
-              Nominal (Rp)
+              Nominal {ocrChip("amount", Boolean(ocrDraft && ocrDraft.nominal > 0))}
             </label>
-            <input
-              id="tx-amount"
-              type="number"
-              min="1"
-              step="any"
-              required
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Contoh: 25000"
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
+            <div className="mt-1 flex items-center gap-2 rounded-ctrl border border-hairline-strong bg-canvas px-3 focus-within:ring-2 focus-within:ring-primary">
+              <span className="text-sm text-muted">Rp</span>
+              <input
+                id="tx-amount"
+                type="text"
+                inputMode="decimal"
+                required
+                value={formatAmountInput(amount)}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const raw = input.value.replaceAll(".", "").replace(",", ".");
+                  if (!/^\d*(?:\.\d*)?$/.test(raw)) return;
+                  const caret = input.selectionStart ?? input.value.length;
+                  const charactersAfterCaret = input.value.slice(caret).replaceAll(".", "").length;
+                  const formatted = formatAmountInput(raw);
+                  setAmount(raw);
+                  if (raw !== amount) markOcrFieldEdited("amount");
+                  requestAnimationFrame(() => {
+                    if (document.activeElement !== input || input.value !== formatted) return;
+                    let position = formatted.length;
+                    let remaining = charactersAfterCaret;
+                    while (remaining > 0 && position > 0) {
+                      position--;
+                      if (formatted[position] !== ".") remaining--;
+                    }
+                    if (formatted[position - 1] === ".") position--;
+                    input.setSelectionRange(position, position);
+                  });
+                }}
+                placeholder="25.000"
+                className="min-h-11 min-w-0 flex-1 bg-transparent text-right text-sm tabular-nums text-ink outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -313,13 +365,13 @@ export function TransactionForm({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="tx-category"
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-xs font-bold text-body"
                 >
-                  Kategori
+                  Kategori {ocrChip("category", isOcrCategory)}
                 </label>
                 <Link
                   href="/categories"
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className={`text-xs font-bold text-primary ${focusRing}`}
                 >
                   Kelola
                 </Link>
@@ -327,8 +379,11 @@ export function TransactionForm({
               <select
                 id="tx-category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  markOcrFieldEdited("category");
+                }}
+                className={fieldClass}
               >
                 {filteredCategories.length === 0 ? (
                   <option value="">Belum ada kategori</option>
@@ -353,20 +408,23 @@ export function TransactionForm({
             <div>
               <label
                 htmlFor="tx-date"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-xs font-bold text-body"
               >
-                Tanggal
+                Tanggal {ocrChip("date", Boolean(ocrDraft?.timestamp))}
               </label>
               <input
                 id="tx-date"
                 type="date"
                 required
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  markOcrFieldEdited("date");
+                }}
+                className={fieldClass}
               />
               {!isEditing && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-xs text-muted">
                   Otomatis masuk ke Minggu ke-{computeWeekOfMonth(date)}
                 </p>
               )}
@@ -377,7 +435,7 @@ export function TransactionForm({
             <div>
               <label
                 htmlFor="tx-week"
-                className="block text-sm font-medium text-slate-700"
+                  className="block text-xs font-bold text-body"
               >
                 Minggu ke- (Week)
               </label>
@@ -385,7 +443,7 @@ export function TransactionForm({
                 id="tx-week"
                 value={week}
                 onChange={(e) => setWeek(Number(e.target.value))}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={fieldClass}
               >
                 {[1, 2, 3, 4, 5].map((w) => (
                   <option key={w} value={w}>
@@ -399,19 +457,25 @@ export function TransactionForm({
           <div>
             <label
               htmlFor="tx-notes"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-xs font-bold text-body"
             >
-              Catatan (Opsional)
+              Catatan (opsional) {ocrChip("notes", Boolean(notes))}
             </label>
             <textarea
               id="tx-notes"
               rows={2}
               maxLength={500}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                markOcrFieldEdited("notes");
+              }}
               placeholder="Contoh: Makan siang di kantin"
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className={fieldClass}
             />
+            {notes.length > 400 && (
+              <p className="mt-1 text-right text-xs tabular-nums text-muted">{notes.length}/500 karakter</p>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -419,14 +483,14 @@ export function TransactionForm({
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className={`min-h-11 rounded-card border border-hairline-strong px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft disabled:bg-hairline disabled:text-faint ${focusRing}`}
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting || filteredCategories.length === 0}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className={`min-h-11 rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-deep disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint ${focusRing}`}
             >
               {submitting
                 ? "Menyimpan..."
