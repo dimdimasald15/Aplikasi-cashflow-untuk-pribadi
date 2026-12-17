@@ -8,7 +8,7 @@ export const outlineButton = `${button} rounded-card border border-hairline-stro
 export const dangerButton = `${button} rounded-card border border-danger bg-canvas text-danger hover:bg-canvas-soft`;
 export const fieldClass = `min-h-11 rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`;
 
-const typeDot: Record<TransactionType, string> = {
+export const typeDot: Record<TransactionType, string> = {
   INCOME: "bg-tx-income",
   EXPENSE: "bg-tx-expense",
   INVESTMENT: "bg-tx-investment",
@@ -23,8 +23,8 @@ export function formatTransactionDate(date: string) {
   return year && monthName && day ? `${day} ${monthName} ${year}` : date;
 }
 
-const columns = "@4xl:grid-cols-[44px_110px_minmax(0,1fr)_120px_minmax(0,1.3fr)_130px_184px]";
-const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-card border hover:bg-canvas-soft ${focusRing}`;
+const columns = "@4xl:grid-cols-[44px_104px_minmax(0,1fr)_112px_minmax(0,1.3fr)_120px_128px]";
+const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-card border hover:bg-canvas-soft @4xl:size-10 ${focusRing}`;
 const iconPaths = {
   detail: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3",
@@ -48,7 +48,7 @@ interface TransactionListProps {
   partiallySelected: boolean;
   onSelectAll: () => void;
   onSelect: (id: string) => void;
-  onDetails: (tx: Transaction) => void;
+  onDetails: (tx: Transaction, trigger: HTMLButtonElement | null) => void;
   onPreview: (tx: Transaction) => void;
   onEdit: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => void;
@@ -94,15 +94,16 @@ export function TransactionList({
             <li
               key={tx.id}
               onClick={(event) => {
-                if (event.target instanceof Element && !event.target.closest("[data-row-controls]")) {
-                  onDetails(tx);
-                }
+                if (!(event.target instanceof Element) ||
+                  event.target.closest("button, a, input, label, [data-no-row-click]") ||
+                  window.getSelection()?.toString()) return;
+                onDetails(tx, event.currentTarget.querySelector<HTMLButtonElement>("[data-detail-trigger]"));
               }}
               className={`grid min-w-0 cursor-pointer grid-cols-[44px_minmax(0,1fr)_fit-content(45%)] items-center gap-2 rounded-card border px-2 py-2 @4xl:rounded-none @4xl:border-0 @4xl:border-t ${columns} ${
-                checked ? "border-primary bg-canvas hover:bg-canvas-soft @4xl:border-hairline @4xl:bg-mint-50 @4xl:hover:bg-mint-100" : "border-hairline-strong bg-canvas hover:bg-canvas-soft @4xl:border-hairline"
+                checked ? "border-primary bg-canvas hover:bg-canvas-soft @4xl:border-hairline @4xl:bg-mint-50 @4xl:hover:bg-canvas-soft" : "border-hairline-strong bg-canvas hover:bg-canvas-soft @4xl:border-hairline"
               }`}
             >
-              <label data-row-controls className="col-start-1 row-span-2 row-start-1 flex size-11 cursor-pointer items-center justify-center self-start @4xl:row-span-1 @4xl:self-center">
+              <label className="col-start-1 row-span-2 row-start-1 flex size-11 cursor-pointer items-center justify-center self-start @4xl:row-span-1 @4xl:self-center">
                 <input
                   type="checkbox"
                   aria-label={`Pilih transaksi ${tx.category} ${formatTransactionDate(tx.date)}`}
@@ -115,6 +116,11 @@ export function TransactionList({
                 <div className="flex max-w-full min-w-0 items-center gap-2 @4xl:col-start-3 @4xl:row-start-1">
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                   <span className="truncate" title={tx.category}>{tx.category}</span>
+                  {tx.source_image_url?.trim() && (
+                    <button type="button" aria-label="Lihat nota" title="Lihat nota" onClick={() => onPreview(tx)} className={`${iconButton} border-transparent text-primary`}>
+                      <ActionIcon name="receipt" />
+                    </button>
+                  )}
                 </div>
                 <span className="inline-flex max-w-full items-center gap-1.5 rounded-chip bg-mint-50 px-2 py-0.5 text-xs text-forest @4xl:col-start-4 @4xl:row-start-1 @4xl:justify-self-start">
                   <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${typeDot[tx.type]}`} />
@@ -133,13 +139,8 @@ export function TransactionList({
                   {tx.notes || "—"}
                 </p>
               </div>
-              <div data-row-controls className="col-span-2 col-start-2 row-start-3 flex min-w-0 cursor-default flex-wrap justify-end gap-0.5 @4xl:col-span-1 @4xl:col-start-7 @4xl:row-start-1">
-                {tx.source_image_url?.trim() && (
-                  <button type="button" aria-label="Lihat nota" title="Lihat nota" onClick={() => onPreview(tx)} className={`${iconButton} border-transparent text-primary`}>
-                    <ActionIcon name="receipt" />
-                  </button>
-                )}
-                <button type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={() => onDetails(tx)} className={`${iconButton} border-hairline-strong text-primary`}>
+              <div data-no-row-click className="col-span-2 col-start-2 row-start-3 flex min-w-0 cursor-default flex-wrap justify-end gap-1 @4xl:col-span-1 @4xl:col-start-7 @4xl:row-start-1">
+                <button data-detail-trigger type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={(event) => onDetails(tx, event.currentTarget)} className={`${iconButton} border-hairline-strong text-primary`}>
                   <ActionIcon name="detail" />
                 </button>
                 <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border-hairline-strong text-primary`}>

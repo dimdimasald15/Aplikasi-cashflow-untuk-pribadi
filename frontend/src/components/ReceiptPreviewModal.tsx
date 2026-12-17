@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiDownload } from "@/lib/api";
-import { formatDateID, formatIDR } from "@/lib/format";
+import { formatDateID, rupiah } from "@/lib/format";
 import type { Transaction } from "@/types/transaction";
 
 interface ReceiptPreviewModalProps {
@@ -13,6 +13,7 @@ interface ReceiptPreviewModalProps {
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
+const iconButton = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-mint-50 text-primary hover:bg-mint-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint";
 
 export function extractBackendReceiptPath(rawUrl?: string): string | null {
   if (!rawUrl) return null;
@@ -145,27 +146,35 @@ export function ReceiptPreviewModal({
   }
 
   const canActOnImage = !loading && !error && Boolean(imageUrl);
+  const toolbar = [
+    { label: "Perbesar", onClick: handleZoomIn, disabled: zoom >= MAX_ZOOM, path: "M12 5v14M5 12h14" },
+    { label: "Perkecil", onClick: handleZoomOut, disabled: zoom <= MIN_ZOOM, path: "M5 12h14" },
+    { label: "Atur ulang", onClick: handleResetTransform, disabled: zoom === 1 && rotation === 0, path: "M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7" },
+    { label: "Putar 90°", onClick: handleRotateRight, path: "M21 12a9 9 0 1 0-9 9m9-9V5m0 7h-7" },
+    { label: "Buka di tab baru", onClick: handleOpenInNewTab, path: "M13 5h6v6m0-6-8 8m6 0v6H5V7h6" },
+    { label: "Unduh nota", onClick: handleDownloadSingle, path: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" },
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Preview Nota Transaksi
+            <h2 id="receipt-preview-title" className="text-xl font-bold text-ink">
+              Pratinjau nota
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-sm wrap-anywhere text-muted">
               {formatDateID(transaction.date)} · {transaction.category} ·{" "}
-              <span className="font-semibold text-slate-700">
-                {formatIDR(transaction.amount)}
+              <span className="font-medium tabular-nums text-ink">
+                {rupiah(transaction.amount)}
               </span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup"
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Tutup pratinjau nota"
+            className={iconButton}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -184,64 +193,31 @@ export function ReceiptPreviewModal({
         </div>
 
         {transaction.notes && (
-          <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <span className="font-semibold text-slate-900">Catatan:</span>{" "}
+          <p className="mt-3 rounded-card bg-canvas-soft px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-body">
+            <span className="font-bold text-ink">Catatan:</span>{" "}
             {transaction.notes}
           </p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:justify-start">
-            <button
-              type="button"
-              onClick={handleZoomOut}
-              disabled={!canActOnImage || zoom <= MIN_ZOOM}
-              title="Zoom Out"
-              aria-label="Zoom Out"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              −
+        <div role="group" aria-label="Aksi pratinjau nota" className="mt-4 flex flex-wrap items-center gap-2">
+          {toolbar.map(({ label, onClick, disabled, path }) => (
+            <button key={label} type="button" aria-label={label} title={label} onClick={onClick} disabled={!canActOnImage || disabled} className={iconButton}>
+              <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={path} />
+              </svg>
             </button>
-            <span className="min-w-[48px] text-center text-xs font-semibold text-slate-700">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={handleZoomIn}
-              disabled={!canActOnImage || zoom >= MAX_ZOOM}
-              title="Zoom In"
-              aria-label="Zoom In"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              onClick={handleRotateRight}
-              disabled={!canActOnImage}
-              title="Putar 90 derajat"
-              className="ml-1 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              ↻ Rotate 90°
-            </button>
-            <button
-              type="button"
-              onClick={handleResetTransform}
-              disabled={!canActOnImage || (zoom === 1 && rotation === 0)}
-              title="Reset zoom dan rotasi"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Reset
-            </button>
+          ))}
+          <span className="px-1 text-xs font-medium tabular-nums text-muted">{Math.round(zoom * 100)}%</span>
         </div>
 
-        <div className="mt-3 overflow-auto rounded-2xl border border-slate-200 bg-slate-100 p-4">
+        <div className="mt-3 overflow-auto rounded-card border border-hairline-strong bg-canvas-soft p-3">
           {loading ? (
-            <div className="flex h-64 flex-col items-center justify-center gap-2 text-slate-500">
-              <span className="h-7 w-7 animate-spin rounded-full border-4 border-slate-300 border-t-blue-600" />
-              <span className="text-xs font-medium">Memuat gambar nota...</span>
+            <div role="status" className="flex h-64 flex-col items-center justify-center gap-2 text-muted">
+              <span aria-hidden="true" className="h-3 w-24 rounded-sm bg-hairline" />
+              <span className="text-xs">Memuat gambar nota...</span>
             </div>
           ) : error ? (
-            <div className="p-6 text-center text-sm text-red-700">{error}</div>
+            <div role="alert" className="p-6 text-center text-sm text-danger">{error}</div>
           ) : imageUrl ? (
             <div className="flex min-h-[260px] items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -252,50 +228,12 @@ export function ReceiptPreviewModal({
                   transform: `scale(${zoom}) rotate(${rotation}deg)`,
                   transformOrigin: "center center",
                 }}
-                className="max-h-[52vh] w-auto object-contain transition-transform duration-150"
+                className="max-h-[52vh] w-auto object-contain transition-transform duration-150 motion-reduce:transition-none"
               />
             </div>
           ) : null}
         </div>
 
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Tutup
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenInNewTab}
-            disabled={!canActOnImage}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Buka di Tab Baru
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadSingle}
-            disabled={!canActOnImage}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"
-              />
-            </svg>
-            Download Nota
-          </button>
-        </div>
       </div>
     </div>
   );

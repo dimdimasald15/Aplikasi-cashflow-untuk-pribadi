@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -21,7 +21,7 @@ import {
   primaryButton,
 } from "./TransactionList";
 import { TransactionPagination } from "./TransactionPagination";
-import { TransactionDetails } from "./TransactionDetails";
+import { TransactionDetailPanel } from "./TransactionDetailPanel";
 import {
   TRANSACTION_TYPES,
   type BulkDeleteResponse,
@@ -43,6 +43,25 @@ interface CategoriesResponse {
 const summaryCard = "min-w-0 rounded-card border border-hairline-strong bg-canvas p-4";
 const summaryLabel = "flex items-center gap-2 text-xs font-medium text-muted";
 const summaryValue = "mt-1 min-w-0 text-lg font-bold [overflow-wrap:anywhere] tabular-nums text-ink @2xl:text-2xl";
+
+function focusOverlayButton(overlay: HTMLDivElement | null) {
+  overlay?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+}
+
+function handleDetailOverlayKey(event: KeyboardEvent<HTMLDivElement>, onDismiss: () => void) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    onDismiss();
+  } else if (event.key === "Tab") {
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (first && last && event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+}
 
 export default function TransactionsPage() {
   return (
@@ -74,7 +93,9 @@ function TransactionsContent() {
   const [scannerOpen, setScannerOpen] = useState<boolean>(false);
   const [ocrDraft, setOcrDraft] = useState<OcrReceiptResponse | null>(null);
   const [previewingTx, setPreviewingTx] = useState<Transaction | null>(null);
-  const [detailTx, setDetailTx] = useState<Transaction | null>(null);
+  const [detail, setDetail] = useState<{ transaction: Transaction; visit: number } | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [bulkDownloadingReceipts, setBulkDownloadingReceipts] =
     useState<boolean>(false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
@@ -234,6 +255,20 @@ function TransactionsContent() {
     setFormOpen(true);
   }
 
+  function openDetails(transaction: Transaction, trigger: HTMLButtonElement | null) {
+    detailTriggerRef.current = trigger;
+    setDetail((previous) => ({ transaction, visit: (previous?.visit ?? 0) + 1 }));
+    setDetailOpen(true);
+  }
+
+  function closeDetails(removed = false) {
+    setDetailOpen(false);
+    const trigger = detailTriggerRef.current;
+    requestAnimationFrame(() => {
+      (removed || !trigger?.isConnected ? listRef.current : trigger)?.focus({ preventScroll: true });
+    });
+  }
+
   function toggleSelectAll() {
     if (allSelected) {
       setSelectedIds([]);
@@ -293,6 +328,7 @@ function TransactionsContent() {
       await apiFetch(`/api/v1/transactions/${deletingTx.id}`, {
         method: "DELETE",
       });
+      if (detailOpen && detail?.transaction.id === deletingTx.id) closeDetails(true);
       setDeletingTx(null);
       setSelectedIds((prev) => prev.filter((id) => id !== deletingTx.id));
       await loadTransactions();
@@ -362,7 +398,7 @@ function TransactionsContent() {
 
   return (
     <>
-        <div className="@container min-w-0 space-y-6">
+        <div inert={detailOpen} className="@container min-w-0 space-y-6">
           <header className="flex flex-col gap-4 @lg:flex-row @lg:items-start @lg:justify-between">
             <div>
               <p className="text-xs font-bold tracking-wider text-muted uppercase">Transaksi</p>
@@ -596,7 +632,7 @@ function TransactionsContent() {
             </div>
           </section>
 
-          <section ref={listRef} aria-label="Transaksi" aria-busy={loading} className="min-w-0 scroll-mt-20 md:scroll-mt-4">
+          <section ref={listRef} tabIndex={-1} aria-label="Transaksi" aria-busy={loading} className="min-w-0 scroll-mt-20 md:scroll-mt-4">
             {loading ? (
               <div role="status" className="space-y-3 rounded-card border border-hairline-strong p-4">
                 <span className="sr-only">Memuat daftar transaksi...</span>
@@ -658,7 +694,7 @@ function TransactionsContent() {
                   partiallySelected={partiallySelected}
                   onSelectAll={toggleSelectAll}
                   onSelect={toggleRowSelection}
-                  onDetails={(tx) => setDetailTx({ ...tx })}
+                  onDetails={openDetails}
                   onPreview={setPreviewingTx}
                   onEdit={openEditForm}
                   onDelete={setDeletingTx}
@@ -677,13 +713,31 @@ function TransactionsContent() {
           </section>
         </div>
 
-        <TransactionDetails transaction={detailTx} onEdit={openEditForm} onDelete={setDeletingTx} />
+        <TransactionDetailPanel
+          snapshot={detail}
+          open={detailOpen}
+          covered={Boolean(deletingTx || previewingTx)}
+          categoryColors={categoryColorMap}
+          onClose={() => closeDetails()}
+          onEdit={(tx) => {
+            closeDetails();
+            openEditForm(tx);
+          }}
+          onDelete={setDeletingTx}
+          onPreview={setPreviewingTx}
+        />
 
         {previewingTx && (
-          <ReceiptPreviewModal
-            transaction={previewingTx}
-            onClose={() => setPreviewingTx(null)}
-          />
+          <div
+            className={detailOpen ? "relative z-[56]" : undefined}
+            ref={detailOpen ? focusOverlayButton : undefined}
+            onKeyDown={detailOpen ? (event) => handleDetailOverlayKey(event, () => setPreviewingTx(null)) : undefined}
+          >
+            <ReceiptPreviewModal
+              transaction={previewingTx}
+              onClose={() => setPreviewingTx(null)}
+            />
+          </div>
         )}
 
         {scannerOpen && (
@@ -719,7 +773,10 @@ function TransactionsContent() {
         )}
 
         {deletingTx && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
+          <div
+            className={`fixed inset-0 flex items-center justify-center bg-slate-900/40 px-4 ${detailOpen ? "z-[56]" : "z-50"}`}
+            onKeyDown={detailOpen ? (event) => handleDetailOverlayKey(event, () => { if (!deleting) setDeletingTx(null); }) : undefined}
+          >
             <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
               <h2 className="text-base font-bold text-slate-900">
                 Hapus Transaksi?
@@ -735,6 +792,7 @@ function TransactionsContent() {
                 <button
                   type="button"
                   onClick={() => setDeletingTx(null)}
+                  autoFocus={detailOpen}
                   disabled={deleting}
                   className={outlineButton}
                 >

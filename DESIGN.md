@@ -315,7 +315,7 @@ components:
     activeTextColor: "{colors.on-primary}"
 
   transaction-row:
-    description: "Baris transaksi: tanggal | kategori (titik warna + nama) | tipe (type-chip) | catatan | nominal | aksi. Pemisah hairline, tanpa garis vertikal."
+    description: "Baris transaksi: tanggal | kategori (titik warna + nama) | tipe (type-chip) | catatan | nominal | aksi. Aksi: Detail, Ubah, Hapus. Klik di bagian mana pun pada baris (selain checkbox dan kolom Aksi) membuka detail. Pemisah hairline, tanpa garis vertikal."
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     typography: "{typography.body-sm}"
@@ -434,6 +434,15 @@ components:
     description: "Dialog dan Preview Nota. Elevation level 4."
     backgroundColor: "{colors.canvas}"
     rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
+
+  detail-panel:
+    description: "Panel detail transaksi: bergeser masuk dari kanan, keluar ke kanan. Lebar penuh di ponsel, maksimal 448px di layar lebih besar. Elevation level 4, scrim di belakangnya."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    borderColor: "{colors.hairline-strong}"
+    scrimColor: "rgb(0 0 0 / 0.3)"
     padding: "{spacing.xl}"
 
   toast:
@@ -675,7 +684,7 @@ Tombol terisi dan item bottom-tab ≥ 44×44px. `{button-outline}` (8px 16px) da
 | 1 | Garis `{colors.hairline}` 1px | Pemisah baris, garis atas bottom-tab-bar |
 | 2 | Border `{colors.hairline-strong}` 1px | `{card}`, `{budget-card}`, `{category-card}`, `{button-outline}`, field |
 | 3 | `0 4px 16px rgb(100 102 106 / .05), 0 16px 40px rgb(100 102 104 / .05)` | `{button-primary}` |
-| 4 | `0 20px 25px -5px rgb(0 0 0 / .04), 0 8px 10px -6px rgb(0 0 0 / .04)` | `{modal-card}`, Preview Nota, menu dropdown, `{toast}` |
+| 4 | `0 20px 25px -5px rgb(0 0 0 / .04), 0 8px 10px -6px rgb(0 0 0 / .04)` | `{modal-card}`, `{detail-panel}`, Preview Nota, menu dropdown, `{toast}` |
 
 Kedalaman utama datang dari blok warna: band hijau (satu-satunya bidang jenuh), tangga mint, dan panel lime. Ilustrasi (keadaan kosong, Login) berupa vektor datar tanpa bayangan.
 
@@ -734,6 +743,7 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 - Filter tipe dan periode memakai `{button-outline}` dan `{type-chip}` yang bisa dipilih.
 - **Tabel:** urutan kolom checkbox | Tanggal | Kategori (titik warna + nama) | Tipe (`{type-chip}`) | Catatan | Nominal | Aksi. Kategori dan Tipe tidak digabung dalam satu kolom. Pada tampilan kartu di kontainer sempit, chip tipe tetap berdekatan dengan nama kategori.
 - **Paginasi (gaya datatable):** bawaan 100 transaksi terbaru per halaman, halaman pertama berisi yang paling baru. Di bawah daftar: info "Menampilkan 1–100 dari 1.113 transaksi" (`{typography.caption}` `{colors.muted}`, angka id-ID), pemilih "Baris per halaman" (25 / 50 / 100), dan tombol pertama / sebelumnya / nomor halaman (dengan elipsis) / berikutnya / terakhir bergaya `{pagination-button}`; halaman aktif memakai `aria-current="page"`. Di kontainer sempit cukup sebelumnya, berikutnya, dan "Halaman 1 dari 12". Mengubah filter atau jumlah baris kembali ke halaman 1. Kartu ringkasan dihitung dari seluruh data (terfilter), bukan dari halaman yang tampil. Checkbox header memilih semua baris **di halaman ini**, dan pilihan dikosongkan saat halaman, filter, atau jumlah baris berubah.
+- **Detail transaksi (panel geser, `{detail-panel}`):** klik pada baris (tabel maupun kartu) di bagian mana pun selain checkbox dan kolom Aksi membuka panel dari kanan. Kolom Aksi memiliki tombol **Detail** (ikon mata) di samping Ubah dan Hapus; tombol ini adalah jalur aksesibel untuk keyboard dan pembaca layar, sedangkan klik baris adalah kemudahan untuk mouse dan sentuh. Isi panel: eyebrow "DETAIL TRANSAKSI", tombol Tutup, `{type-chip}` dan nominal (`{typography.stat-value}`, tanda +/−, tanpa merah), lalu daftar Tanggal, Minggu, Kategori, Tipe, dan Catatan penuh. Jika transaksi punya nota, bagian **Nota** menampilkan pratinjau gambar dengan tombol "Perbesar" (membuka Preview Nota) dan "Unduh nota"; tanpa nota, bagian itu tidak tampil. Footer menempel di bawah: "Ubah transaksi" (`{button-primary}`) dan "Hapus transaksi" (`{button-danger}`). Panel menutup lewat tombol Tutup, klik scrim, atau Esc, lalu bergeser keluar ke kanan; fokus kembali ke pemicunya. Ia berperilaku sebagai dialog modal (`role="dialog"`, fokus dibatasi di dalam panel, scroll halaman dikunci) dan toast tetap tampil di atasnya.
 - **Latar halaman:** pembungkus halaman Transaksi tidak berlatar putih. Hanya kartu (ringkasan, filter, daftar) yang putih, dan berada langsung di atas latar aplikasi.
 
 ### Kategori
@@ -781,7 +791,7 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 ## Interaksi dan Aksesibilitas
 
 - **Fokus:** semua kontrol interaktif punya ring 2px `{colors.primary}` dengan offset 2px. Pada latar hijau ringnya putih.
-- **Gerak:** hanya untuk menjelaskan perubahan, 150ms ease-out (hover, buka/tutup, toast). Satu gerak halaman: isi `{progress-bar}` tumbuh sekali saat dimuat. Hormati `prefers-reduced-motion`.
+- **Gerak:** hanya untuk menjelaskan perubahan, 150ms ease-out (hover, buka/tutup, toast). Satu gerak halaman: isi `{progress-bar}` tumbuh sekali saat dimuat. Panel detail transaksi bergeser dari kanan (200ms ease-out) dan menutup ke kanan; tanpa transisi bila `prefers-reduced-motion`. Hormati `prefers-reduced-motion`.
 - **Warna bukan satu-satunya sinyal:** tipe transaksi (titik + label + tanda), anggaran terlampaui (teks), irisan donut (legenda).
 - **Tabel:** `<th scope>` benar, kolom nominal rata kanan, dan pivot table dapat discroll dengan keyboard.
 - **Ikon:** semua tombol ikon punya `aria-label` berbahasa Indonesia.
