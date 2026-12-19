@@ -14,7 +14,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { rupiah } from "@/lib/format";
+import { persen, rupiah } from "@/lib/format";
 import { type Category } from "@/types/transaction";
 import { type Budget, type BudgetPayload, type BudgetsResponse } from "@/types/budget";
 
@@ -32,6 +32,8 @@ const MONTH_LABELS = [
   "Nov",
   "Des",
 ];
+
+const BUDGET_GRID = "grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3";
 
 function monthKey(year: number, monthIndex: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
@@ -65,7 +67,7 @@ function formatAmountInput(raw: string): string {
 
 function BudgetsSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className={BUDGET_GRID}>
       {[0, 1, 2].map((i) => (
         <div
           key={i}
@@ -248,25 +250,25 @@ function BudgetsContent() {
 
   if (!period) {
     return (
-      <div className="space-y-6">
+      <div className="@container">
         <BudgetsSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="@container space-y-6">
+      <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-center @4xl:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-[28px] font-bold tracking-tight text-ink">
             Anggaran Bulanan
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-body">
             Tetapkan batas pengeluaran per kategori. Realisasi dihitung
-            otomatis dari transaksi Expense bulan ini.
+            otomatis dari transaksi Expense pada periode terpilih.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* period-switcher: panah lingkaran mengapit label periode */}
           <div className="flex items-center gap-2 rounded-full bg-mint-50 px-2 py-1.5">
             <button
@@ -277,9 +279,17 @@ function BudgetsContent() {
             >
               ‹
             </button>
-            <span className="min-w-[7.5rem] text-center text-sm font-bold text-primary">
-              {monthLabel(period)}
-            </span>
+            <input
+              type="month"
+              aria-label="Periode anggaran"
+              value={period}
+              onChange={(e) => {
+                if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) {
+                  setPicked(e.target.value);
+                }
+              }}
+              className="h-11 min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-2 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
             <button
               type="button"
               aria-label="Bulan berikutnya"
@@ -336,17 +346,21 @@ function BudgetsContent() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={BUDGET_GRID}>
           {budgets.map((budget) => {
-            const pct = budget.amount > 0 ? (budget.spent / budget.amount) * 100 : 0;
             const over = budget.spent > budget.amount;
+            const usage = budget.amount > 0 ? budget.spent / budget.amount : null;
+            const limitWidth = over ? budget.amount / budget.spent : (usage ?? 0);
             return (
               <div
                 key={budget.id}
                 className="rounded-tile border border-hairline-strong bg-canvas p-5"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-ink">{budget.category}</p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold wrap-anywhere text-ink">{budget.category}</h2>
+                    <p className="mt-1 text-xs text-muted">{monthLabel(budget.month)}</p>
+                  </div>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -367,33 +381,27 @@ function BudgetsContent() {
                   </div>
                 </div>
 
-                {/* progress-bar: track mint-100, isi primary; bagian lebihnya error */}
-                <div className="relative mt-4 h-2 w-full overflow-hidden rounded-full bg-mint-100">
+                <p className="mt-4 text-right text-xs font-medium tabular-nums text-muted">
+                  {usage === null ? "Batas Rp 0" : `${persen(usage)} terpakai`}
+                </p>
+                <div aria-hidden="true" className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-mint-100">
                   <div
-                    className="h-full rounded-full bg-primary transition-all"
-                    style={{ width: `${Math.min(pct, 100)}%` }}
+                    className="h-full bg-primary transition-[width] duration-150 motion-reduce:transition-none"
+                    style={{ width: `${limitWidth * 100}%` }}
                   />
-                  {over && (
-                    <div
-                      className="absolute inset-y-0 rounded-r-full bg-danger"
-                      style={{
-                        left: `${100 / Math.max(pct, 100)}%`,
-                        right: 0,
-                      }}
-                    />
-                  )}
+                  {over && <div className="h-full flex-1 bg-danger" />}
                 </div>
 
-                <div className="mt-4 flex gap-6">
-                  <div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-medium text-muted">Terpakai</p>
-                    <p className="text-base font-bold tabular-nums text-ink">
+                    <p className="text-2xl leading-tight font-bold wrap-anywhere tabular-nums text-ink">
                       {rupiah(budget.spent)}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-medium text-muted">Batas</p>
-                    <p className="text-base font-bold tabular-nums text-ink">
+                    <p className="text-2xl leading-tight font-bold wrap-anywhere tabular-nums text-ink">
                       {rupiah(budget.amount)}
                     </p>
                   </div>
@@ -417,8 +425,8 @@ function BudgetsContent() {
           aria-modal="true"
           aria-label={editing ? "Ubah anggaran" : "Tetapkan anggaran"}
         >
-          <div className="w-full max-w-md rounded-card bg-canvas p-6 shadow-overlay">
-            <h2 className="text-lg font-bold text-ink">
+          <div className="w-full max-w-md rounded-panel border border-hairline-strong bg-canvas p-6 shadow-overlay">
+            <h2 className="text-xl font-bold wrap-anywhere text-ink">
               {editing ? `Ubah anggaran ${editing.category}` : "Tetapkan anggaran"}
             </h2>
             <p className="mt-1 text-xs text-muted">
@@ -482,7 +490,7 @@ function BudgetsContent() {
               </div>
 
               {formError && (
-                <p className="rounded-ctrl border border-danger px-3 py-2 text-xs text-danger">
+                <p role="alert" className="rounded-ctrl border border-danger px-3 py-2 text-xs text-danger">
                   {formError}
                 </p>
               )}
@@ -515,8 +523,8 @@ function BudgetsContent() {
           aria-modal="true"
           aria-label="Konfirmasi hapus anggaran"
         >
-          <div className="w-full max-w-sm rounded-card bg-canvas p-6 shadow-overlay">
-            <h2 className="text-lg font-bold text-ink">Hapus anggaran?</h2>
+          <div className="w-full max-w-sm rounded-panel border border-hairline-strong bg-canvas p-6 shadow-overlay">
+            <h2 className="text-xl font-bold text-ink">Hapus anggaran?</h2>
             <p className="mt-2 text-sm text-body">
               Anggaran <strong>{deletingBudget.category}</strong> untuk{" "}
               {monthLabel(deletingBudget.month)} akan dihapus. Transaksi
@@ -550,7 +558,11 @@ export default function BudgetsPage() {
   return (
     <ProtectedRoute>
       <AppShell>
-        <Suspense fallback={<BudgetsSkeleton />}>
+        <Suspense fallback={
+          <div className="@container">
+            <BudgetsSkeleton />
+          </div>
+        }>
           <BudgetsContent />
         </Suspense>
       </AppShell>
