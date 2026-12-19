@@ -76,9 +76,9 @@ function BudgetsSkeleton() {
         >
           <div className="h-4 w-24 rounded-ctrl bg-hairline" />
           <div className="mt-4 h-2 w-full rounded-full bg-hairline" />
-          <div className="mt-4 grid grid-cols-2 gap-4">
-            <div className="h-8 w-full max-w-24 rounded-ctrl bg-hairline" />
-            <div className="h-8 w-full max-w-24 rounded-ctrl bg-hairline" />
+          <div className="mt-4 flex gap-6">
+            <div className="h-8 w-24 rounded-ctrl bg-hairline" />
+            <div className="h-8 w-24 rounded-ctrl bg-hairline" />
           </div>
         </div>
       ))}
@@ -275,7 +275,7 @@ function BudgetsContent() {
               type="button"
               aria-label="Bulan sebelumnya"
               onClick={() => setPicked(shiftMonth(period, -1))}
-              className={periodButton}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               ‹
             </button>
@@ -294,7 +294,7 @@ function BudgetsContent() {
               type="button"
               aria-label="Bulan berikutnya"
               onClick={() => setPicked(shiftMonth(period, 1))}
-              className={periodButton}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               ›
             </button>
@@ -302,16 +302,16 @@ function BudgetsContent() {
           <button
             type="button"
             onClick={openCreate}
-            className={`${primaryButton} w-full @lg:w-auto`}
+            className="inline-flex items-center justify-center rounded-ctrl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary shadow-lift transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            Tetapkan anggaran
+            + Tetapkan Anggaran
           </button>
         </div>
-      </header>
+      </div>
 
       {error && (
         <div className="rounded-card border border-hairline-strong bg-canvas p-4 text-sm text-body">
-          <p role="alert" className="text-danger">{error}</p>
+          <p className="text-danger">{error}</p>
           <button
             type="button"
             onClick={() => {
@@ -322,7 +322,7 @@ function BudgetsContent() {
               )
                 .finally(() => setLoading(false));
             }}
-            className={`mt-3 ${outlineButton}`}
+            className="mt-3 rounded-ctrl border border-hairline-strong px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             Coba lagi
           </button>
@@ -331,8 +331,8 @@ function BudgetsContent() {
 
       {loading ? (
         <BudgetsSkeleton />
-      ) : budgets.length === 0 ? !error && (
-        <div className="rounded-card border border-hairline-strong bg-canvas p-6 text-center">
+      ) : budgets.length === 0 ? (
+        <div className="rounded-panel bg-canvas-soft p-8 text-center">
           <p className="text-sm text-body">
             Belum ada anggaran untuk bulan ini. Tetapkan batas untuk
             kategori pertamamu.
@@ -340,9 +340,9 @@ function BudgetsContent() {
           <button
             type="button"
             onClick={openCreate}
-            className={`mt-4 ${primaryButton}`}
+            className="mt-4 inline-flex items-center justify-center rounded-ctrl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary shadow-lift transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            Tetapkan anggaran
+            + Tetapkan Anggaran
           </button>
         </div>
       ) : (
@@ -352,9 +352,9 @@ function BudgetsContent() {
             const usage = budget.amount > 0 ? budget.spent / budget.amount : null;
             const limitWidth = over ? budget.amount / budget.spent : (usage ?? 0);
             return (
-              <article
+              <div
                 key={budget.id}
-                className="min-w-0 rounded-tile border border-hairline-strong bg-canvas p-4"
+                className="rounded-tile border border-hairline-strong bg-canvas p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -366,7 +366,7 @@ function BudgetsContent() {
                       type="button"
                       aria-label={`Ubah anggaran ${budget.category}`}
                       onClick={() => openEdit(budget)}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-card px-3 text-xs font-bold text-primary hover:bg-mint-50 ${focusRing}`}
+                      className="flex h-11 items-center justify-center rounded-ctrl px-3 text-xs font-bold text-primary transition-colors hover:bg-mint-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       Ubah
                     </button>
@@ -374,7 +374,7 @@ function BudgetsContent() {
                       type="button"
                       aria-label={`Hapus anggaran ${budget.category}`}
                       onClick={() => setDeletingBudget(budget)}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-card border border-danger px-3 text-xs font-bold text-danger hover:bg-canvas-soft ${focusRing}`}
+                      className="flex h-11 items-center justify-center rounded-ctrl border border-danger px-3 text-xs font-bold text-danger transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       Hapus
                     </button>
@@ -397,22 +397,22 @@ function BudgetsContent() {
                     <p className="text-xs font-medium text-muted">Terpakai</p>
                     <p className="text-2xl leading-tight font-bold wrap-anywhere tabular-nums text-ink">
                       {rupiah(budget.spent)}
-                    </dd>
+                    </p>
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-muted">Batas</p>
                     <p className="text-2xl leading-tight font-bold wrap-anywhere tabular-nums text-ink">
                       {rupiah(budget.amount)}
-                    </dd>
+                    </p>
                   </div>
-                </dl>
+                </div>
 
                 {over && (
                   <p className="mt-2 text-xs font-medium text-danger">
                     Melebihi batas {rupiah(budget.spent - budget.amount)}
                   </p>
                 )}
-              </article>
+              </div>
             );
           })}
         </div>
@@ -420,7 +420,7 @@ function BudgetsContent() {
 
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={editing ? "Ubah anggaran" : "Tetapkan anggaran"}
@@ -441,13 +441,13 @@ function BudgetsContent() {
                 >
                   Kategori
                 </label>
-                <div className="mt-1 rounded-ctrl border border-hairline-strong bg-canvas focus-within:ring-2 focus-within:ring-primary">
+                <div className="mt-1 rounded-ctrl border border-hairline-strong bg-canvas focus-within:border-primary">
                   <select
                     id="budget-category"
                     value={categoryName}
                     onChange={(e) => setCategoryName(e.target.value)}
                     disabled={!!editing}
-                    className="min-h-11 w-full min-w-0 bg-transparent px-3 py-2 text-sm text-ink focus:outline-none disabled:bg-hairline disabled:text-muted"
+                    className="w-full bg-transparent px-3 py-2 text-sm text-ink focus:outline-none disabled:text-muted"
                   >
                     <option value="">— Pilih kategori Expense —</option>
                     {(editing
@@ -462,9 +462,8 @@ function BudgetsContent() {
                 </div>
                 {!editing && availableCategories.length === 0 && (
                   <p className="mt-1 text-xs text-muted">
-                    {expenseCategories.length === 0
-                      ? "Belum ada kategori pengeluaran yang bisa dianggarkan."
-                      : "Semua kategori pengeluaran sudah memiliki anggaran bulan ini."}
+                    Semua kategori Expense sudah memiliki anggaran untuk bulan
+                    ini.
                   </p>
                 )}
               </div>
@@ -476,7 +475,7 @@ function BudgetsContent() {
                 >
                   Batas anggaran
                 </label>
-                <div className="mt-1 flex items-center rounded-ctrl border border-hairline-strong bg-canvas focus-within:ring-2 focus-within:ring-primary">
+                <div className="mt-1 flex items-center rounded-ctrl border border-hairline-strong bg-canvas focus-within:border-primary">
                   <span className="pl-3 text-sm text-muted">Rp</span>
                   <input
                     id="budget-amount"
@@ -485,7 +484,7 @@ function BudgetsContent() {
                     value={amountInput}
                     onChange={(e) => setAmountInput(formatAmountInput(e.target.value))}
                     placeholder="500.000"
-                    className="min-h-11 w-full min-w-0 bg-transparent px-2 py-2 text-right text-sm tabular-nums text-ink focus:outline-none"
+                    className="w-full bg-transparent px-2 py-2 text-right text-sm tabular-nums text-ink focus:outline-none"
                   />
                 </div>
               </div>
@@ -496,18 +495,18 @@ function BudgetsContent() {
                 </p>
               )}
 
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className={outlineButton}
+                  className="rounded-ctrl bg-canvas-soft px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={primaryButton}
+                  className="rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-lift transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
                 >
                   {submitting ? "Menyimpan…" : "Simpan anggaran"}
                 </button>
@@ -519,7 +518,7 @@ function BudgetsContent() {
 
       {deletingBudget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Konfirmasi hapus anggaran"
@@ -531,11 +530,11 @@ function BudgetsContent() {
               {monthLabel(deletingBudget.month)} akan dihapus. Transaksi
               kategori ini tidak terpengaruh.
             </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletingBudget(null)}
-                className={outlineButton}
+                className="rounded-ctrl bg-canvas-soft px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
                 Batal
               </button>
@@ -543,7 +542,7 @@ function BudgetsContent() {
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={deleting}
-                className={dangerButton}
+                className="rounded-ctrl border border-danger bg-canvas px-4 py-2 text-sm font-bold text-danger transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {deleting ? "Menghapus…" : "Hapus anggaran"}
               </button>
