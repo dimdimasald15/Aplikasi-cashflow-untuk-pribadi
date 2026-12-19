@@ -8,6 +8,7 @@ import { ReceiptPreviewModal } from "@/components/ReceiptPreviewModal";
 import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
 import { useToast } from "@/components/Toast";
 import { TransactionForm } from "@/components/TransactionForm";
+import { ReceiptSplitModal } from "@/components/ReceiptSplitModal";
 import { useAuth } from "@/context/AuthContext";
 import { apiDownload, apiFetch } from "@/lib/api";
 import { formatIDR, rupiah } from "@/lib/format";
@@ -319,6 +320,15 @@ function TransactionsContent() {
     setEditingTx(null);
     setOcrDraft(null);
     await loadTransactions();
+  }
+
+  function handleReceiptSplitSaved(count: number) {
+    setOcrDraft(null);
+    resetPageSelection();
+    toast.success(`${count} transaksi struk disimpan.`);
+    void loadTransactions().catch(() => {
+      setError("Transaksi sudah tersimpan, tetapi daftar belum dimuat ulang.");
+    });
   }
 
   async function handleConfirmDelete() {
@@ -746,23 +756,25 @@ function TransactionsContent() {
               setEditingTx(null);
               setOcrDraft(result);
               setScannerOpen(false);
-              setFormOpen(true);
             }}
             onClose={() => setScannerOpen(false)}
           />
         )}
 
+        {ocrDraft && (
+          <ReceiptSplitModal
+            receipt={ocrDraft}
+            categories={categories}
+            onSaved={handleReceiptSplitSaved}
+            onClose={() => setOcrDraft(null)}
+          />
+        )}
+
         {formOpen && (
           <TransactionForm
-            key={
-              editingTx?.id ??
-              (ocrDraft
-                ? `ocr-${ocrDraft.timestamp}-${ocrDraft.nominal}-${ocrDraft.suggested_category_id}`
-                : "new")
-            }
+            key={editingTx?.id ?? "new"}
             categories={categories}
             initialData={editingTx}
-            ocrDraft={ocrDraft}
             onSubmit={handleSave}
             onCancel={() => {
               setFormOpen(false);

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { apiFetch } from "@/lib/api";
-import { formatIDR } from "@/lib/format";
+import { persen, rupiah } from "@/lib/format";
 import type {
   DecisionEvaluateRequest,
   DecisionEvaluateResponse,
@@ -17,6 +17,13 @@ const URGENCY_LABELS: Record<number, string> = {
   4: "4 — Penting dalam waktu dekat",
   5: "5 — Sangat mendesak / krusial",
 };
+
+const scoreFormat = new Intl.NumberFormat("id-ID", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const inputStyle = `mt-1.5 block min-h-11 w-full rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink placeholder:text-muted ${focusRing}`;
 
 export default function DecisionPage() {
   const [itemName, setItemName] = useState("");
@@ -65,32 +72,29 @@ export default function DecisionPage() {
     }
   }
 
+  const isBuy = result?.decision === "BELI";
+
   return (
     <ProtectedRoute>
       <AppShell>
-        <div className="space-y-6">
-          <div>
-            <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-              Sistem Pendukung Keputusan (SPK)
-            </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-              Kalkulator Kelayakan Barang Tersier
+        <div className="@container space-y-6">
+          <header>
+            <h1 className="text-[28px] font-bold tracking-tight text-ink">
+              SPK Belanja
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Evaluasi apakah pembelian barang tersier layak dilakukan bulan ini
-              berdasarkan saldo kas, free cashflow, rasio investasi, hutang aktif,
-              dan tingkat urgensi.
+            <p className="mt-1 text-sm text-body">
+              Cek apakah barang tersier bisa dibeli bulan ini berdasarkan arus kas dan tingkat urgensinya.
             </p>
-          </div>
+          </header>
 
-          <div className="grid gap-6 lg:grid-cols-5">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
-              <h2 className="text-base font-bold text-slate-900">
-                Data Barang yang Diinginkan
+          <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <section aria-labelledby="decision-form-title" className="rounded-card border border-hairline-strong bg-canvas p-4 @md:p-6">
+              <h2 id="decision-form-title" className="text-xl font-bold text-ink">
+                Rencana pembelian
               </h2>
 
               {error && (
-                <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div role="alert" className="mt-4 rounded-ctrl border border-danger p-3 text-sm text-danger">
                   {error}
                 </div>
               )}
@@ -99,7 +103,7 @@ export default function DecisionPage() {
                 <div>
                   <label
                     htmlFor="item-name"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-xs font-medium text-muted"
                   >
                     Nama Barang
                   </label>
@@ -110,249 +114,188 @@ export default function DecisionPage() {
                     maxLength={120}
                     value={itemName}
                     onChange={(e) => setItemName(e.target.value)}
-                    placeholder="Contoh: Mechanical Keyboard, Sepatu Lari"
-                    className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder="Contoh: Sepatu lari"
+                    className={inputStyle}
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="item-price"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-xs font-medium text-muted"
                   >
                     Harga Barang (Rp)
                   </label>
                   <input
                     id="item-price"
                     type="number"
+                    inputMode="decimal"
                     min="1"
                     step="any"
                     required
                     value={itemPrice}
                     onChange={(e) => setItemPrice(e.target.value)}
                     placeholder="Contoh: 750000"
-                    className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className={`${inputStyle} tabular-nums`}
                   />
                 </div>
 
-                <div>
-                  <span className="block text-sm font-medium text-slate-700">
-                    Tingkat Urgensi (1–5)
-                  </span>
+                <fieldset>
+                  <legend className="text-xs font-medium text-muted">Tingkat Urgensi (1–5)</legend>
                   <div className="mt-2 grid grid-cols-5 gap-2">
                     {[1, 2, 3, 4, 5].map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        onClick={() => setUrgencyLevel(level)}
-                        className={`rounded-xl border py-2 text-sm font-bold transition-colors ${
-                          urgencyLevel === level
-                            ? "border-blue-600 bg-blue-600 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        {level}
-                      </button>
+                      <label key={level} className="relative block cursor-pointer">
+                        <input
+                          type="radio"
+                          name="urgency"
+                          value={level}
+                          aria-label={URGENCY_LABELS[level]}
+                          checked={urgencyLevel === level}
+                          onChange={() => setUrgencyLevel(level)}
+                          className="peer sr-only"
+                        />
+                        <span className="flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas text-sm font-bold text-ink peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                          {level}
+                        </span>
+                      </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">
+                  <div className="mt-1.5 flex justify-between gap-2 text-xs text-muted">
+                    <span>Bisa ditunda</span>
+                    <span>Mendesak</span>
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-body">
                     {URGENCY_LABELS[urgencyLevel]}
                   </p>
-                </div>
+                </fieldset>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className={`min-h-11 w-full rounded-ctrl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary transition-colors duration-150 hover:bg-primary-deep disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${focusRing}`}
                 >
-                  {submitting ? "Menganalisis Cashflow..." : "Evaluasi Kelayakan"}
+                  {submitting ? "Mengevaluasi…" : "Evaluasi kelayakan"}
                 </button>
               </form>
 
-              <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">
-                  Ringkasan Aturan SPK:
-                </p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              <details className="mt-6 rounded-card border border-hairline-strong bg-canvas-soft p-4 text-sm text-body">
+                <summary className={`cursor-pointer font-bold text-ink ${focusRing}`}>
+                  Aturan evaluasi
+                </summary>
+                <ul className="mt-3 list-disc space-y-2 pl-4">
                   <li>
-                    <strong>Hard Rules (Otomatis HOLD DULU)</strong>: Saldo kas
-                    &lt; harga, Free Cashflow &le; 0, atau Hutang aktif &gt; 30%
-                    pemasukan dengan urgensi &le; 3.
+                    <strong>Batas aman:</strong> HOLD DULU jika Saldo Kas kurang
+                    dari harga, Free Cashflow nol atau negatif, atau Hutang aktif
+                    melebihi 30% pemasukan dengan urgensi 3 atau lebih rendah.
                   </li>
                   <li>
-                    <strong>Weighted Score</strong>: 35% Harga vs Free Cashflow
+                    <strong>Skor berbobot:</strong> 35% Harga vs Free Cashflow
                     + 25% Rasio Investasi + 20% Urgensi + 20% Buffer Sisa Kas.
                   </li>
                   <li>
-                    <strong>Ambang Keputusan</strong>: Skor &ge; 70 &rarr;{" "}
-                    <strong>BELI</strong>, Skor &lt; 70 &rarr;{" "}
-                    <strong>HOLD DULU</strong>.
+                    <strong>Ambang putusan:</strong> BELI jika skor minimal 70 dan
+                    semua batas aman terpenuhi.
                   </li>
                 </ul>
-              </div>
+              </details>
             </section>
 
-            <section className="space-y-4 lg:col-span-3">
+            <section aria-label="Hasil evaluasi" aria-busy={submitting} className="min-w-0">
+              <p role="status" className="sr-only">
+                {result && `${result.item_name}: ${result.decision}, skor ${scoreFormat.format(result.total_score)} dari 100.`}
+              </p>
               {!result ? (
-                <div className="flex h-full min-h-[320px] items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <div className="flex min-h-64 items-center justify-center rounded-card border border-dashed border-hairline-strong bg-canvas p-6 text-center">
                   <div className="max-w-sm">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Belum Ada Hasil Evaluasi
+                    <p className="text-sm font-bold text-ink">
+                      Belum ada hasil evaluasi
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Isi nama barang, harga, dan tingkat urgensi di sebelah kiri
-                      lalu klik &ldquo;Evaluasi Kelayakan&rdquo; untuk melihat
-                      analisis SPK dari transaksi bulan ini.
+                    <p className="mt-1 text-sm text-muted">
+                      Isi rencana pembelian untuk melihat rekomendasi berdasarkan transaksi bulan ini.
                     </p>
                   </div>
                 </div>
               ) : (
-                <>
+                <article className="space-y-6 rounded-card border border-hairline-strong bg-canvas p-4 @md:p-6">
                   <div
-                    className={`rounded-2xl border p-6 shadow-sm ${
-                      result.decision === "BELI"
-                        ? "border-emerald-200 bg-emerald-50"
-                        : "border-amber-200 bg-amber-50"
+                    className={`rounded-card border p-4 @md:p-6 ${
+                      isBuy
+                        ? "border-primary-deep bg-primary-deep text-on-primary"
+                        : "border-hairline-strong bg-canvas-soft text-ink"
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                          Rekomendasi untuk {result.item_name} (
-                          {formatIDR(result.item_price)})
-                        </p>
-                        <div className="mt-1 flex items-center gap-3">
-                          <span
-                            className={`text-3xl font-extrabold tracking-tight ${
-                              result.decision === "BELI"
-                                ? "text-emerald-700"
-                                : "text-amber-800"
-                            }`}
-                          >
-                            {result.decision}
-                          </span>
-                          <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-slate-700">
-                            {result.hard_rule_passed
-                              ? "Hard Rules: Lolos"
-                              : "Hard Rules: Terkena Batas Aman"}
-                          </span>
-                        </div>
-                      </div>
+                    <p className="text-xs font-bold tracking-wide uppercase">Rekomendasi</p>
+                    <h2 className="mt-1 text-[40px] leading-none font-bold tracking-tight">
+                      {result.decision}
+                    </h2>
+                    <p className="mt-3 text-sm font-bold wrap-anywhere">
+                      {result.item_name} · {rupiah(result.item_price)}
+                    </p>
+                  </div>
 
-                      <div className="rounded-2xl bg-white px-4 py-3 text-center shadow-sm">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                          Skor SPK
-                        </p>
-                        <p className="text-2xl font-bold text-slate-900">
-                          {result.total_score.toFixed(1)}
-                          <span className="text-sm font-normal text-slate-400">
-                            /100
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <ul className="mt-4 space-y-1.5 text-sm text-slate-800">
-                      {result.reasons.map((reason, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-600" />
-                          <span>{reason}</span>
-                        </li>
-                      ))}
+                  <div>
+                    <h3 className="text-sm font-bold text-ink">
+                      {result.hard_rule_passed ? "Alasan rekomendasi" : "Batas aman yang tidak terpenuhi"}
+                    </h3>
+                    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm wrap-anywhere text-body">
+                      {result.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
                     </ul>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                      Rincian Skor Indikator
-                    </h3>
-                    <div className="mt-4 space-y-4">
+                  <div className="border-t border-hairline pt-5">
+                    <h3 className="text-xl font-bold text-ink">Rincian skor</h3>
+                    <ul className="mt-4 space-y-4">
                       {result.indicators.map((ind) => (
-                        <div key={ind.key}>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-medium text-slate-800">
-                              {ind.label}{" "}
-                              <span className="text-xs text-slate-400">
-                                (Bobot {Math.round(ind.weight * 100)}%)
-                              </span>
-                            </span>
-                            <span className="font-semibold text-slate-900">
-                              {ind.raw_score.toFixed(1)}/100{" "}
-                              <span className="text-xs font-normal text-slate-500">
-                                (+{ind.weighted_score.toFixed(1)})
-                              </span>
-                            </span>
+                        <li key={ind.key}>
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                            <h4 className="font-bold text-ink">{ind.label}</h4>
+                            <span className="font-bold tabular-nums text-ink">{scoreFormat.format(ind.raw_score)} / 100</span>
                           </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-mint-100">
                             <div
-                              className="h-full rounded-full bg-blue-600 transition-all"
-                              style={{ width: `${Math.min(100, ind.raw_score)}%` }}
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${ind.raw_score}%` }}
                             />
                           </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {ind.detail}
+                          <p className="mt-1.5 text-xs tabular-nums text-muted">
+                            Bobot {Math.round(ind.weight * 100)}% · {scoreFormat.format(ind.weighted_score)} poin
                           </p>
-                        </div>
+                          <p className="mt-1 text-xs text-body">{ind.detail}</p>
+                        </li>
                       ))}
+                    </ul>
+                    <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-card bg-canvas-soft px-4 py-3">
+                      <p className="text-sm font-bold text-ink">Skor total (S)</p>
+                      <p className="text-2xl leading-tight font-bold tabular-nums text-ink">
+                        {scoreFormat.format(result.total_score)} <span className="text-sm font-medium text-muted">/ 100</span>
+                      </p>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                      Snapshot Cashflow ({result.metrics.month})
+                  <div className="border-t border-hairline pt-5">
+                    <h3 className="text-xl font-bold text-ink">
+                      Ringkasan arus kas <span className="text-sm font-medium text-muted">({result.metrics.month})</span>
                     </h3>
-                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">Saldo Kas Total</p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {formatIDR(result.metrics.cash_balance)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">Free Cashflow</p>
-                        <p
-                          className={`mt-0.5 font-bold ${
-                            result.metrics.free_cashflow > 0
-                              ? "text-emerald-700"
-                              : "text-red-600"
-                          }`}
-                        >
-                          {formatIDR(result.metrics.free_cashflow)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">Income Bulan Ini</p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {formatIDR(result.metrics.monthly_income)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">
-                          Expenses Bulan Ini
-                        </p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {formatIDR(result.metrics.monthly_expenses)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">
-                          Investasi Bulan Ini
-                        </p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {formatIDR(result.metrics.monthly_investment)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">
-                          Hutang Aktif ({result.metrics.debt_to_income_ratio}%)
-                        </p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {formatIDR(result.metrics.monthly_debt_in)}
-                        </p>
-                      </div>
-                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                      {[
+                        { label: "Saldo Kas Total", amount: result.metrics.cash_balance },
+                        { label: "Free Cashflow", amount: result.metrics.free_cashflow },
+                        { label: "Pemasukan Bulan Ini", amount: result.metrics.monthly_income },
+                        { label: "Pengeluaran Bulan Ini", amount: result.metrics.monthly_expenses },
+                        { label: "Investasi Bulan Ini", amount: result.metrics.monthly_investment },
+                        {
+                          label: `Hutang Aktif (${persen(result.metrics.debt_to_income_ratio / 100)})`,
+                          amount: result.metrics.monthly_debt_in,
+                        },
+                      ].map(({ label, amount }) => (
+                        <div key={label} className="min-w-0 rounded-card bg-canvas-soft p-3">
+                          <dt className="text-xs text-muted">{label}</dt>
+                          <dd className="mt-0.5 font-bold wrap-anywhere tabular-nums text-ink">{rupiah(amount)}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
-                </>
+                </article>
               )}
             </section>
           </div>

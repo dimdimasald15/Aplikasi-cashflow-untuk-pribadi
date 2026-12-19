@@ -78,6 +78,10 @@ func (s *stubTxStore) Delete(_ context.Context, _, _ string) error {
 	return nil
 }
 
+func (s *stubTxStore) CreateReceiptSplit(_ context.Context, _, _ string, _ []transaction.CreateInput) error {
+	panic("unexpected call")
+}
+
 func (s *stubTxStore) BulkDelete(_ context.Context, _ string, _ []string) (int, error) {
 	return 0, nil
 }
@@ -455,6 +459,15 @@ func TestGetReceiptAndBulkDownload(t *testing.T) {
 				Category: "Salary",
 				Date:     "2026-12-01",
 			},
+			{
+				ID:             "tx-104",
+				UserID:         "user-123",
+				Type:           category.TypeExpense,
+				Amount:         22000,
+				Category:       "Kebutuhan Rumah",
+				Date:           "2026-12-05",
+				SourceImageURL: "/api/v1/receipts/" + r1.ID,
+			},
 		},
 	}
 
@@ -516,9 +529,9 @@ func TestGetReceiptAndBulkDownload(t *testing.T) {
 		}
 	})
 
-	t.Run("BulkDownloadReceipts returns valid ZIP archive with all matching receipts", func(t *testing.T) {
+	t.Run("BulkDownloadReceipts returns one ZIP entry per distinct receipt", func(t *testing.T) {
 		reqZip := withAuthUser(
-			httptest.NewRequest(http.MethodPost, "/api/v1/receipts/bulk-download", strings.NewReader(`{"transaction_ids":["tx-101","tx-102","tx-103"]}`)),
+			httptest.NewRequest(http.MethodPost, "/api/v1/receipts/bulk-download", strings.NewReader(`{"transaction_ids":["tx-101","tx-102","tx-103","tx-104"]}`)),
 			"user-123",
 		)
 		recZip := httptest.NewRecorder()

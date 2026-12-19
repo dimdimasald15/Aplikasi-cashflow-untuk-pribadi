@@ -13,8 +13,10 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New("transaction not found")
-	ErrForbidden = errors.New("forbidden access to transaction")
+	ErrNotFound                 = errors.New("transaction not found")
+	ErrForbidden                = errors.New("forbidden access to transaction")
+	ErrReceiptAlreadySaved      = errors.New("receipt already has transactions")
+	ErrReceiptCategoriesChanged = errors.New("receipt categories have changed")
 )
 
 // Transaction represents a cashflow transaction record stored in PostgreSQL.

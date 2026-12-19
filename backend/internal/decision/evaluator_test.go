@@ -35,6 +35,10 @@ func (s stubTxStore) Delete(_ context.Context, _, _ string) error {
 	return nil
 }
 
+func (s stubTxStore) CreateReceiptSplit(_ context.Context, _, _ string, _ []transaction.CreateInput) error {
+	panic("unexpected call")
+}
+
 func (s stubTxStore) BulkDelete(_ context.Context, _ string, _ []string) (int, error) {
 	return 0, nil
 }

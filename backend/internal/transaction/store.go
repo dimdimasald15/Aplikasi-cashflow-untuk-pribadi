@@ -21,6 +21,7 @@ const maxBulkDeleteItems = 500
 type Store interface {
 	List(ctx context.Context, userID string, filter ListFilter) ([]Transaction, error)
 	Create(ctx context.Context, userID string, input CreateInput) (Transaction, error)
+	CreateReceiptSplit(ctx context.Context, userID, receiptID string, inputs []CreateInput) error
 	Update(ctx context.Context, userID, id string, input CreateInput) (Transaction, error)
 	Delete(ctx context.Context, userID, id string) error
 	BulkDelete(ctx context.Context, userID string, ids []string) (int, error)
@@ -120,6 +121,74 @@ func (s *PostgresStore) Create(ctx context.Context, userID string, input CreateI
 		return Transaction{}, fmt.Errorf("postgresql pool is not initialized")
 	}
 
+	receiptID := s.resolveOwnedReceiptID(ctx, userID, input.SourceImageURL)
+	return insertTransaction(ctx, s.pool, userID, input, receiptID)
+}
+
+// CreateReceiptSplit saves all item transactions for an owned receipt or none of them.
+func (s *PostgresStore) CreateReceiptSplit(ctx context.Context, userID, receiptID string, inputs []CreateInput) error {
+	if s == nil || s.pool == nil {
+		return fmt.Errorf("postgresql pool is not initialized")
+	}
+
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Serialize submissions for the same receipt, including a retry after a lost response.
+		var ownedID string
+		err := tx.QueryRow(ctx, `SELECT id FROM receipts WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE`, receiptID, userID).Scan(&ownedID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("failed to lock receipt: %w", err)
+		}
+
+		var alreadySaved bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM transactions WHERE receipt_id = $1 AND user_id = $2)`, ownedID, userID).Scan(&alreadySaved)
+		if err != nil {
+			return fmt.Errorf("failed to check receipt transactions: %w", err)
+		}
+		if alreadySaved {
+			return ErrReceiptAlreadySaved
+		}
+
+		names := make(map[string]struct{})
+		for _, input := range inputs {
+			names[input.Category] = struct{}{}
+		}
+		categories := make([]string, 0, len(names))
+		for name := range names {
+			categories = append(categories, name)
+		}
+		rows, err := tx.Query(ctx, `
+			SELECT name FROM categories
+			WHERE user_id = $1 AND type = $2 AND name = ANY($3::text[])
+			ORDER BY name FOR SHARE
+		`, userID, string(category.TypeExpense), categories)
+		if err != nil {
+			return fmt.Errorf("failed to verify receipt categories: %w", err)
+		}
+		locked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return fmt.Errorf("failed to read receipt categories: %w", err)
+		}
+		if len(locked) != len(categories) {
+			return ErrReceiptCategoriesChanged
+		}
+
+		for _, input := range inputs {
+			if _, err := insertTransaction(ctx, tx, userID, input, &ownedID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+type transactionInserter interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func insertTransaction(ctx context.Context, db transactionInserter, userID string, input CreateInput, receiptID *string) (Transaction, error) {
 	week := input.Week
 	if week < 1 || week > 5 {
 		week = ComputeWeekOfMonth(input.Date)
@@ -128,8 +197,6 @@ func (s *PostgresStore) Create(ctx context.Context, userID string, input CreateI
 	if amountInt < 1 {
 		amountInt = 1
 	}
-
-	receiptID := s.resolveOwnedReceiptID(ctx, userID, input.SourceImageURL)
 
 	tx := Transaction{
 		ID:                 uuid.NewString(),
@@ -144,7 +211,7 @@ func (s *PostgresStore) Create(ctx context.Context, userID string, input CreateI
 		OCRConfidenceScore: input.OCRConfidenceScore,
 	}
 
-	err := s.pool.QueryRow(ctx, `
+	err := db.QueryRow(ctx, `
 		INSERT INTO transactions (
 			id, user_id, type, amount, category, transaction_date, week,
 			notes, source_image_url, ocr_confidence_score, receipt_id

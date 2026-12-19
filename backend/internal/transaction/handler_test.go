@@ -79,6 +79,23 @@ func (s *memoryStore) Create(_ context.Context, userID string, in CreateInput) (
 	return tx, nil
 }
 
+func (s *memoryStore) CreateReceiptSplit(ctx context.Context, userID, receiptID string, inputs []CreateInput) error {
+	if s.err != nil {
+		return s.err
+	}
+	for _, tx := range s.items {
+		if tx.UserID == userID && tx.SourceImageURL == "/api/v1/receipts/"+receiptID {
+			return ErrReceiptAlreadySaved
+		}
+	}
+	for _, input := range inputs {
+		if _, err := s.Create(ctx, userID, input); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *memoryStore) Update(_ context.Context, userID, id string, in CreateInput) (Transaction, error) {
 	if s.err != nil {
 		return Transaction{}, s.err
@@ -276,6 +293,66 @@ func TestValidateAndNormalize(t *testing.T) {
 				t.Fatalf("expected ValidationError, got %v", err)
 			}
 		})
+	}
+}
+
+func TestCreateReceiptSplit(t *testing.T) {
+	store := newMemoryStore()
+	h := NewHandler(store, &stubCategoryStore{items: []category.Category{
+		{Name: "Dapur", Type: category.TypeExpense},
+		{Name: "Rumah", Type: category.TypeExpense},
+		{Name: "Salary", Type: category.TypeIncome},
+	}})
+	const valid = `{"receipt_id":"receipt-1","date":"2026-12-08","total":97000,"items":[
+		{"name":"Beras","category":"dapur","amount":75000},
+		{"name":"Sabun","category":"Rumah","amount":22000}
+	]}`
+	submit := func(body string) *httptest.ResponseRecorder {
+		req := withUser(httptest.NewRequest(http.MethodPost, "/api/v1/transactions/receipt-split", strings.NewReader(body)), "u1")
+		rec := httptest.NewRecorder()
+		h.CreateReceiptSplit(rec, req)
+		return rec
+	}
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "total mismatch", body: strings.Replace(valid, "97000", "96000", 1)},
+		{name: "second item has non-expense category", body: strings.Replace(valid, `"Rumah"`, `"Salary"`, 1)},
+		{name: "fractional rupiah", body: strings.Replace(valid, "22000", "22000.5", 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := submit(tc.body)
+			if rec.Code != http.StatusBadRequest || len(store.items) != 0 {
+				t.Fatalf("status %d, saved %d transactions: %s", rec.Code, len(store.items), rec.Body.String())
+			}
+		})
+	}
+
+	store.err = ErrNotFound
+	if rec := submit(valid); rec.Code != http.StatusNotFound || len(store.items) != 0 {
+		t.Fatalf("missing or unowned receipt: status %d, saved %d transactions", rec.Code, len(store.items))
+	}
+	store.err = nil
+	if rec := submit(valid); rec.Code != http.StatusCreated || len(store.items) != 2 {
+		t.Fatalf("status %d, saved %d transactions: %s", rec.Code, len(store.items), rec.Body.String())
+	}
+	for id, want := range map[string]struct {
+		name, category string
+		amount         float64
+	}{
+		"tx-1": {name: "Beras", category: "Dapur", amount: 75000},
+		"tx-2": {name: "Sabun", category: "Rumah", amount: 22000},
+	} {
+		got := store.items[id]
+		if got.Notes != want.name || got.Category != want.category || got.Amount != want.amount ||
+			got.Type != category.TypeExpense || got.SourceImageURL != "/api/v1/receipts/receipt-1" || got.Week != 2 {
+			t.Errorf("unexpected transaction %s: %+v", id, got)
+		}
+	}
+	if rec := submit(valid); rec.Code != http.StatusConflict || len(store.items) != 2 {
+		t.Fatalf("duplicate submission: status %d, saved %d transactions", rec.Code, len(store.items))
 	}
 }
 
