@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { BrandMark } from "@/components/BrandMark";
 import { ToastProvider } from "@/components/Toast";
 
 interface NavItem {
@@ -138,29 +139,7 @@ function Wordmark({
       onClick={onClick}
       className="flex items-center gap-2 rounded-ctrl px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      {/* Marka placeholder: dua lengkung landai (gelombang tenang), 24px, logo-lime */}
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        className="shrink-0 text-logo-lime"
-      >
-        <path
-          d="M3 14c3-5 6-5 9 0s6 5 9 0"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M3 8.5c3-5 6-5 9 0s6 5 9 0"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          opacity="0.55"
-        />
-      </svg>
+      <BrandMark />
       {!compact && (
         <span className="text-xl font-medium text-primary">Arus Tenang</span>
       )}
