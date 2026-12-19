@@ -233,6 +233,7 @@ func (h *Handler) BulkDownloadReceipts(w http.ResponseWriter, r *http.Request) {
 
 	pairs := make([]txReceiptPair, 0)
 	receiptIDs := make([]string, 0)
+	seenReceipts := make(map[string]struct{})
 	for _, tx := range userTxs {
 		if _, selected := requestedSet[tx.ID]; !selected {
 			continue
@@ -241,6 +242,10 @@ func (h *Handler) BulkDownloadReceipts(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
+		if _, seen := seenReceipts[receiptID]; seen {
+			continue
+		}
+		seenReceipts[receiptID] = struct{}{}
 		pairs = append(pairs, txReceiptPair{tx: tx, receiptID: receiptID})
 		receiptIDs = append(receiptIDs, receiptID)
 	}

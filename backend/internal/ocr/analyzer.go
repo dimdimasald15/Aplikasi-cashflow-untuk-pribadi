@@ -212,7 +212,7 @@ func buildReceiptPrompt(categories []category.Category) string {
 	b.WriteString("3. suggested_category_id & suggested_type: pilih SATU kategori paling relevan dari daftar kategori milik user di bawah ini. Isi suggested_category_id persis dengan field id dan suggested_type persis dengan field type kategori tersebut.\n")
 	b.WriteString("4. merchant_name: nama toko atau merchant pada struk (jika tidak terbaca, isi string kosong \"\").\n")
 	b.WriteString("5. notes: format ringkas '[Nama Toko/Merchant] - [Ringkasan Item Utama]' dalam bahasa Indonesia (maksimal 200 karakter).\n")
-	b.WriteString("6. raw_items: daftar item & harga yang terbaca pada struk sebagai array {name, price}.\n\n")
+	b.WriteString("6. raw_items: satu entri {name, price} per baris barang yang terbaca. price adalah subtotal baris untuk seluruh kuantitas, setelah diskon khusus barang jika tertera. Jangan memakai harga satuan jika subtotal baris tertera. Jangan membagi diskon atau biaya tingkat struk ke barang dan jangan mengarang item untuk menyamakan total.\n\n")
 	b.WriteString("Daftar kategori user:\n")
 
 	if len(categories) == 0 {
@@ -264,8 +264,11 @@ func receiptResponseSchema() map[string]any {
 				"items": map[string]any{
 					"type": "OBJECT",
 					"properties": map[string]any{
-						"name":  map[string]any{"type": "STRING"},
-						"price": map[string]any{"type": "NUMBER"},
+						"name": map[string]any{"type": "STRING"},
+						"price": map[string]any{
+							"type":        "NUMBER",
+							"description": "Subtotal satu baris barang untuk seluruh kuantitas, setelah diskon khusus barang jika tertera",
+						},
 					},
 					"required": []string{"name", "price"},
 				},

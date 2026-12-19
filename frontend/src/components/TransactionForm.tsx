@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { computeWeekOfMonth, formatIDR, todayDateInput } from "@/lib/format";
+import { computeWeekOfMonth, extractDateInputFromISO, formatIDR, todayDateInput } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
   type Category,
@@ -27,22 +27,6 @@ function formatAmountInput(amount: string) {
   const [whole, fraction] = amount.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return fraction === undefined ? grouped : `${grouped},${fraction}`;
-}
-
-function extractDateInputFromISO(rawTimestamp?: string): string {
-  if (!rawTimestamp) return todayDateInput();
-  const trimmed = rawTimestamp.trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-    return trimmed.slice(0, 10);
-  }
-  const parsed = new Date(trimmed);
-  if (!Number.isNaN(parsed.getTime())) {
-    const y = parsed.getFullYear();
-    const m = String(parsed.getMonth() + 1).padStart(2, "0");
-    const d = String(parsed.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-  return todayDateInput();
 }
 
 function formatOcrDraftNotes(ocrDraft: OcrReceiptResponse): string {

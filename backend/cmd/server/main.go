@@ -142,6 +142,7 @@ func main() {
 	mux.Handle("GET /api/v1/transactions/export", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.ExportCSV)))
 	mux.Handle("POST /api/v1/transactions/import", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.ImportCSV)))
 	mux.Handle("POST /api/v1/transactions/bulk-delete", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.BulkDelete)))
+	mux.Handle("POST /api/v1/transactions/receipt-split", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.CreateReceiptSplit)))
 	mux.Handle("PUT /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Update)))
 	mux.Handle("DELETE /api/v1/transactions/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(txHandler.Delete)))
 	mux.Handle("GET /api/v1/budgets", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(budgetHandler.List)))
