@@ -86,6 +86,8 @@ export interface Transaction {
   week: number; // 1..5
   notes?: string;
   source_image_url?: string;
+  receipt_merchant_name?: string;
+  receipt_timestamp?: string;
   ocr_confidence_score?: number;
   created_at: string;
 }

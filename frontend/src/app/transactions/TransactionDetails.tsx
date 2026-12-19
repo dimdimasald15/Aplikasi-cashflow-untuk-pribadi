@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { extractBackendReceiptPath } from "@/components/ReceiptPreviewModal";
+import { extractBackendReceiptPath } from "@/lib/receipt";
 import { apiDownload } from "@/lib/api";
 import { computeWeekOfMonth, rupiah } from "@/lib/format";
 import { TRANSACTION_TYPE_MAP, type Transaction } from "@/types/transaction";

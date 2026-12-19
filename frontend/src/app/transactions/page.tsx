@@ -12,6 +12,7 @@ import { ReceiptSplitModal } from "@/components/ReceiptSplitModal";
 import { useAuth } from "@/context/AuthContext";
 import { apiDownload, apiFetch } from "@/lib/api";
 import { formatIDR, rupiah } from "@/lib/format";
+import { extractBackendReceiptPath } from "@/lib/receipt";
 import {
   TransactionList,
   dangerButton,
@@ -23,6 +24,7 @@ import {
 } from "./TransactionList";
 import { TransactionPagination } from "./TransactionPagination";
 import { TransactionDetailPanel } from "./TransactionDetailPanel";
+import { groupTransactions, receiptTransactionIds } from "./transactionGroups";
 import {
   TRANSACTION_TYPES,
   type BulkDeleteResponse,
@@ -44,6 +46,7 @@ interface CategoriesResponse {
 const summaryCard = "min-w-0 rounded-card border border-hairline-strong bg-canvas p-4";
 const summaryLabel = "flex items-center gap-2 text-xs font-medium text-muted";
 const summaryValue = "mt-1 min-w-0 text-lg font-bold [overflow-wrap:anywhere] tabular-nums text-ink @2xl:text-2xl";
+const maxBulkDeleteTransactions = 500;
 
 function focusOverlayButton(overlay: HTMLDivElement | null) {
   overlay?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
@@ -102,58 +105,29 @@ function TransactionsContent() {
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState<boolean>(false);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
 
-  const pageCount = Math.max(1, Math.ceil(transactions.length / pageSize));
+  // Keep each receipt together, including when its transactions straddle a page boundary.
+  const groups = useMemo(() => groupTransactions(transactions), [transactions]);
+  const pageCount = Math.max(1, Math.ceil(groups.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const pageStart = (safePage - 1) * pageSize;
-  // The API already orders by transaction date, then creation timestamp, descending.
-  const pageTransactions = useMemo(
-    () => transactions.slice(pageStart, pageStart + pageSize),
-    [transactions, pageStart, pageSize]
-  );
-  const pageIds = useMemo(
-    () => new Set(pageTransactions.map((tx) => tx.id)),
-    [pageTransactions]
-  );
+  const pageGroups = groups.slice(pageStart, pageStart + pageSize);
+  const selectedGroupKeys = new Set(selectedGroups);
+  const activeSelectedGroups = pageGroups.filter((group) => selectedGroupKeys.has(group.key));
+  const activeSelectedIds = activeSelectedGroups.flatMap((group) => group.transactions.map((tx) => tx.id));
+  const allSelected = pageGroups.length > 0 && activeSelectedGroups.length === pageGroups.length;
+  const partiallySelected = activeSelectedGroups.length > 0 && !allSelected;
+  const tooManyToDelete = activeSelectedIds.length > maxBulkDeleteTransactions;
 
-  const activeSelectedIds = useMemo(
-    () => selectedIds.filter((id) => pageIds.has(id)),
-    [selectedIds, pageIds]
-  );
-
-  const activeSelectedSet = useMemo(
-    () => new Set(activeSelectedIds),
-    [activeSelectedIds]
-  );
-
-  const allSelected =
-    pageTransactions.length > 0 && activeSelectedIds.length === pageTransactions.length;
-  const partiallySelected =
-    activeSelectedIds.length > 0 &&
-    activeSelectedIds.length < pageTransactions.length;
-
-  const visibleReceiptTxIds = useMemo(
-    () =>
-      transactions
-        .filter((tx) => Boolean(tx.source_image_url?.trim()))
-        .map((tx) => tx.id),
-    [transactions]
-  );
-
-  const selectedReceiptTxIds = useMemo(
-    () =>
-      transactions
-        .filter(
-          (tx) =>
-            activeSelectedSet.has(tx.id) &&
-            Boolean(tx.source_image_url?.trim())
-        )
-        .map((tx) => tx.id),
-    [transactions, activeSelectedSet]
-  );
+  const visibleReceiptTxIds = useMemo(() => receiptTransactionIds(groups), [groups]);
+  const selectedReceiptTxIds = receiptTransactionIds(activeSelectedGroups);
+  const previewReceiptPath = extractBackendReceiptPath(previewingTx?.source_image_url);
+  const previewReceiptItems = previewReceiptPath
+    ? groups.find((group) => group.receiptPath === previewReceiptPath)?.transactions
+    : undefined;
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -271,21 +245,17 @@ function TransactionsContent() {
   }
 
   function toggleSelectAll() {
-    if (allSelected) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(pageTransactions.map((tx) => tx.id));
-    }
+    setSelectedGroups(allSelected ? [] : pageGroups.map((group) => group.key));
   }
 
   function resetPageSelection() {
     setPage(1);
-    setSelectedIds([]);
+    setSelectedGroups([]);
   }
 
   function changePage(nextPage: number) {
     setPage(nextPage);
-    setSelectedIds([]);
+    setSelectedGroups([]);
     listRef.current?.scrollIntoView({ block: "start" });
   }
 
@@ -294,9 +264,9 @@ function TransactionsContent() {
     changePage(1);
   }
 
-  function toggleRowSelection(id: string) {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  function toggleGroupSelection(key: string) {
+    setSelectedGroups((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
     );
   }
 
@@ -340,7 +310,6 @@ function TransactionsContent() {
       });
       if (detailOpen && detail?.transaction.id === deletingTx.id) closeDetails(true);
       setDeletingTx(null);
-      setSelectedIds((prev) => prev.filter((id) => id !== deletingTx.id));
       await loadTransactions();
       toast.success("Transaksi dihapus.");
     } catch (err) {
@@ -353,7 +322,7 @@ function TransactionsContent() {
   }
 
   async function handleConfirmBulkDelete() {
-    if (activeSelectedIds.length === 0) return;
+    if (activeSelectedIds.length === 0 || tooManyToDelete) return;
     try {
       setBulkDeleting(true);
       await apiFetch<BulkDeleteResponse>("/api/v1/transactions/bulk-delete", {
@@ -361,7 +330,7 @@ function TransactionsContent() {
         body: JSON.stringify({ ids: activeSelectedIds }),
       });
       setBulkConfirmOpen(false);
-      setSelectedIds([]);
+      setSelectedGroups([]);
       await loadTransactions();
       toast.success("Transaksi terpilih dihapus.");
     } catch (err) {
@@ -680,10 +649,11 @@ function TransactionsContent() {
                 {activeSelectedIds.length > 0 && (
                   <div className="sticky top-16 z-20 mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-card border border-hairline-strong bg-canvas p-2 md:top-0">
                     <span role="status" className="px-2 text-sm font-bold text-ink">
-                      {activeSelectedIds.length} dipilih
+                      {activeSelectedGroups.length} dipilih
+                      {activeSelectedGroups.length !== activeSelectedIds.length && ` · ${activeSelectedIds.length} transaksi`}
                     </span>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => setSelectedIds([])} className={outlineButton}>Batal</button>
+                      <button type="button" onClick={() => setSelectedGroups([])} className={outlineButton}>Batal</button>
                       <button
                         type="button"
                         disabled={selectedReceiptTxIds.length === 0 || bulkDownloadingReceipts}
@@ -692,25 +662,27 @@ function TransactionsContent() {
                       >
                         {bulkDownloadingReceipts ? "Mengunduh..." : `Unduh nota (${selectedReceiptTxIds.length})`}
                       </button>
-                      <button type="button" onClick={() => setBulkConfirmOpen(true)} className={dangerButton}>Hapus</button>
+                      <button type="button" onClick={() => setBulkConfirmOpen(true)} disabled={tooManyToDelete} className={dangerButton}>Hapus</button>
                     </div>
+                    {tooManyToDelete && <p className="basis-full px-2 text-xs text-muted">Pilih maksimal {maxBulkDeleteTransactions} transaksi untuk hapus massal.</p>}
                   </div>
                 )}
                 <TransactionList
-                  transactions={pageTransactions}
+                  groups={pageGroups}
                   categoryColors={categoryColorMap}
-                  selected={activeSelectedSet}
+                  selected={selectedGroupKeys}
                   allSelected={allSelected}
                   partiallySelected={partiallySelected}
                   onSelectAll={toggleSelectAll}
-                  onSelect={toggleRowSelection}
+                  onSelect={toggleGroupSelection}
                   onDetails={openDetails}
                   onPreview={setPreviewingTx}
                   onEdit={openEditForm}
                   onDelete={setDeletingTx}
                 />
                 <TransactionPagination
-                  total={transactions.length}
+                   total={groups.length}
+                   transactionCount={transactions.length}
                   page={safePage}
                   pageCount={pageCount}
                   pageSize={pageSize}
@@ -744,7 +716,10 @@ function TransactionsContent() {
             onKeyDown={detailOpen ? (event) => handleDetailOverlayKey(event, () => setPreviewingTx(null)) : undefined}
           >
             <ReceiptPreviewModal
+              key={previewingTx.id}
               transaction={previewingTx}
+              items={previewReceiptItems}
+              loadAllItems={Boolean(monthFilter || typeFilter || categoryFilter)}
               onClose={() => setPreviewingTx(null)}
             />
           </div>

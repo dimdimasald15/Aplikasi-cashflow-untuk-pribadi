@@ -45,30 +45,40 @@ func (s *PostgresStore) List(ctx context.Context, userID string, filter ListFilt
 
 	var b strings.Builder
 	b.WriteString(`
-		SELECT id, user_id, type, amount, category, transaction_date, week, notes, source_image_url, ocr_confidence_score, created_at
-		FROM transactions
-		WHERE user_id = $1
+		SELECT t.id, t.user_id, t.type, t.amount, t.category, t.transaction_date, t.week,
+			t.notes, t.source_image_url, t.ocr_confidence_score, t.created_at,
+			COALESCE(r.merchant_name, ''), COALESCE(r.ocr_timestamp, '')
+		FROM transactions t
+		LEFT JOIN receipts r ON r.user_id = t.user_id AND r.id = COALESCE(
+			t.receipt_id,
+			substring(trim(t.source_image_url) from '^(?:[A-Za-z][A-Za-z0-9+.-]*://[^/?#]+)?/api/v1/receipts/([A-Za-z0-9_-]+)(?:[?#].*)?$')
+		)
+		WHERE t.user_id = $1
 	`)
 	args := []any{userID}
 	argIdx := 2
 
 	if filter.Month != "" {
 		monthStart := filter.Month + "-01"
-		b.WriteString(fmt.Sprintf(" AND transaction_date >= $%d::date AND transaction_date < ($%d::date + INTERVAL '1 month')", argIdx, argIdx))
+		b.WriteString(fmt.Sprintf(" AND t.transaction_date >= $%d::date AND t.transaction_date < ($%d::date + INTERVAL '1 month')", argIdx, argIdx))
 		args = append(args, monthStart)
 		argIdx++
 	}
 	if filter.Type != "" {
-		b.WriteString(fmt.Sprintf(" AND type = $%d", argIdx))
+		b.WriteString(fmt.Sprintf(" AND t.type = $%d", argIdx))
 		args = append(args, string(filter.Type))
 		argIdx++
 	}
 	if filter.Category != "" {
-		b.WriteString(fmt.Sprintf(" AND LOWER(category) = LOWER($%d)", argIdx))
+		b.WriteString(fmt.Sprintf(" AND LOWER(t.category) = LOWER($%d)", argIdx))
 		args = append(args, filter.Category)
 	}
+	if filter.ReceiptID != "" {
+		b.WriteString(fmt.Sprintf(" AND r.id = $%d", argIdx))
+		args = append(args, filter.ReceiptID)
+	}
 
-	b.WriteString(" ORDER BY transaction_date DESC, created_at DESC")
+	b.WriteString(" ORDER BY t.transaction_date DESC, t.created_at DESC")
 
 	rows, err := s.pool.Query(ctx, b.String(), args...)
 	if err != nil {
@@ -94,6 +104,8 @@ func (s *PostgresStore) List(ctx context.Context, userID string, filter ListFilt
 			&tx.SourceImageURL,
 			&tx.OCRConfidenceScore,
 			&tx.CreatedAt,
+			&tx.ReceiptMerchantName,
+			&tx.ReceiptTimestamp,
 		); scanErr != nil {
 			return nil, fmt.Errorf("failed to scan transaction row: %w", scanErr)
 		}

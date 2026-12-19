@@ -48,6 +48,12 @@ func (s *memoryStore) List(_ context.Context, userID string, filter ListFilter) 
 		if filter.Category != "" && !strings.EqualFold(tx.Category, filter.Category) {
 			continue
 		}
+		if filter.ReceiptID != "" {
+			id, _ := ExtractReceiptID(tx.SourceImageURL)
+			if id != filter.ReceiptID {
+				continue
+			}
+		}
 		out = append(out, tx)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -353,6 +359,44 @@ func TestCreateReceiptSplit(t *testing.T) {
 	}
 	if rec := submit(valid); rec.Code != http.StatusConflict || len(store.items) != 2 {
 		t.Fatalf("duplicate submission: status %d, saved %d transactions", rec.Code, len(store.items))
+	}
+}
+
+func TestListTransactionsByReceipt(t *testing.T) {
+	store := newMemoryStore(
+		Transaction{ID: "first", UserID: "u1", SourceImageURL: "/api/v1/receipts/receipt-1", ReceiptMerchantName: "Toko Uji"},
+		Transaction{ID: "second", UserID: "u1", SourceImageURL: "https://example.test/api/v1/receipts/receipt-1", ReceiptTimestamp: "2026-12-18T14:30:00+07:00"},
+		Transaction{ID: "other-receipt", UserID: "u1", SourceImageURL: "/api/v1/receipts/receipt-2"},
+		Transaction{ID: "other-user", UserID: "u2", SourceImageURL: "/api/v1/receipts/receipt-1"},
+	)
+	handler := NewHandler(store, nil)
+	for _, tc := range []struct {
+		id   string
+		want int
+	}{
+		{id: "receipt-1", want: http.StatusOK},
+		{id: "receipt-1%3Fbad", want: http.StatusBadRequest},
+	} {
+		req := withUser(httptest.NewRequest(http.MethodGet, "/api/v1/transactions?receipt_id="+tc.id, nil), "u1")
+		rec := httptest.NewRecorder()
+		handler.List(rec, req)
+		if rec.Code != tc.want {
+			t.Fatalf("receipt %q: status %d, want %d (%s)", tc.id, rec.Code, tc.want, rec.Body.String())
+		}
+		if tc.want == http.StatusOK {
+			var payload listResponse
+			if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+				t.Fatal(err)
+			}
+			byID := make(map[string]Transaction)
+			for _, tx := range payload.Transactions {
+				byID[tx.ID] = tx
+			}
+			if len(payload.Transactions) != 2 || byID["first"].ReceiptMerchantName != "Toko Uji" ||
+				byID["second"].ReceiptTimestamp != "2026-12-18T14:30:00+07:00" {
+				t.Fatalf("unexpected receipt transactions: %+v", payload.Transactions)
+			}
+		}
 	}
 }
 

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiDownload } from "@/lib/api";
+import { apiDownload, apiFetch } from "@/lib/api";
 import { formatDateID, rupiah } from "@/lib/format";
+import { extractBackendReceiptPath } from "@/lib/receipt";
 import type { Transaction } from "@/types/transaction";
 
 interface ReceiptPreviewModalProps {
   transaction: Transaction;
+  items?: readonly Transaction[];
+  loadAllItems: boolean;
   onClose: () => void;
 }
 
@@ -14,23 +17,6 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 const iconButton = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-mint-50 text-primary hover:bg-mint-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint";
-
-export function extractBackendReceiptPath(rawUrl?: string): string | null {
-  if (!rawUrl) return null;
-  const trimmed = rawUrl.trim();
-  if (trimmed.startsWith("/api/v1/receipts/")) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.pathname.startsWith("/api/v1/receipts/")) {
-      return parsed.pathname;
-    }
-  } catch {
-    // non-URL strings return null
-  }
-  return null;
-}
 
 function buildSingleFilename(tx: Transaction, serverFilename?: string): string {
   const extMatch = serverFilename?.match(/\.[a-z0-9]+$/i);
@@ -44,6 +30,8 @@ function buildSingleFilename(tx: Transaction, serverFilename?: string): string {
 
 export function ReceiptPreviewModal({
   transaction,
+  items,
+  loadAllItems,
   onClose,
 }: ReceiptPreviewModalProps) {
   const [loading, setLoading] = useState(true);
@@ -54,6 +42,36 @@ export function ReceiptPreviewModal({
   );
   const [zoom, setZoom] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
+  const [loadedItems, setLoadedItems] = useState<Transaction[] | null>(null);
+  const [itemsError, setItemsError] = useState(false);
+
+  const receiptPath = extractBackendReceiptPath(transaction.source_image_url);
+  const shouldLoadItems = loadAllItems && Boolean(receiptPath);
+  const receiptItems = loadedItems?.length ? loadedItems : (items ?? [transaction]);
+  const receipt = receiptItems[0] ?? transaction;
+  const merchant = receipt.receipt_merchant_name?.trim();
+  const timestamp = receipt.receipt_timestamp?.trim() || transaction.date;
+  const [receiptDate, receiptTime] = timestamp.split(/[T ]/);
+  const clock = /^\d{2}:\d{2}(?::\d{2})?/.exec(receiptTime ?? "")?.[0];
+
+  useEffect(() => {
+    if (!shouldLoadItems || !receiptPath) return;
+    const controller = new AbortController();
+    const receiptId = receiptPath.slice(receiptPath.lastIndexOf("/") + 1);
+
+    void apiFetch<{ transactions: Transaction[] }>(`/api/v1/transactions?receipt_id=${receiptId}`, {
+      signal: controller.signal,
+    }).then(({ transactions }) => {
+      if (controller.signal.aborted) return;
+      const rows = transactions.filter((tx) => extractBackendReceiptPath(tx.source_image_url) === receiptPath);
+      setLoadedItems(rows);
+      setItemsError(rows.length === 0);
+    }).catch(() => {
+      if (!controller.signal.aborted) setItemsError(true);
+    });
+
+    return () => controller.abort();
+  }, [receiptPath, shouldLoadItems]);
 
   useEffect(() => {
     let active = true;
@@ -161,13 +179,12 @@ export function ReceiptPreviewModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="receipt-preview-title" className="text-xl font-bold text-ink">
-              Pratinjau nota
+              Pratinjau nota{merchant && ` — ${merchant}`}
             </h2>
             <p className="mt-1 text-sm wrap-anywhere text-muted">
-              {formatDateID(transaction.date)} · {transaction.category} ·{" "}
-              <span className="font-medium tabular-nums text-ink">
-                {rupiah(transaction.amount)}
-              </span>
+              <time dateTime={timestamp}>
+                {formatDateID(receiptDate)}{clock && ` · ${clock}`}
+              </time>
             </p>
           </div>
           <button
@@ -192,12 +209,24 @@ export function ReceiptPreviewModal({
           </button>
         </div>
 
-        {transaction.notes && (
-          <p className="mt-3 rounded-card bg-canvas-soft px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-body">
-            <span className="font-bold text-ink">Catatan:</span>{" "}
-            {transaction.notes}
-          </p>
-        )}
+        <section aria-labelledby="receipt-notes-title" className="mt-3 rounded-card bg-canvas-soft px-3 py-2">
+          <h3 id="receipt-notes-title" className="text-sm font-bold text-ink">Catatan</h3>
+          <ul className="mt-1 max-h-60 divide-y divide-hairline overflow-y-auto text-sm text-body">
+            {receiptItems.map((item) => (
+              <li key={item.id} className="py-1.5 wrap-anywhere">
+                <span className="whitespace-pre-wrap">{item.notes?.trim() || "Tanpa catatan item"}</span>
+                {" — "}{item.category}{" — "}
+                <span className="font-medium tabular-nums text-ink">{rupiah(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          {shouldLoadItems && loadedItems === null && !itemsError && (
+            <p role="status" className="mt-1 text-xs text-muted">Memuat semua item nota…</p>
+          )}
+          {itemsError && (
+            <p role="status" className="mt-1 text-xs text-muted">Daftar lengkap belum tersedia. Menampilkan item yang sudah dimuat.</p>
+          )}
+        </section>
 
         <div role="group" aria-label="Aksi pratinjau nota" className="mt-4 flex flex-wrap items-center gap-2">
           {toolbar.map(({ label, onClick, disabled, path }) => (
@@ -223,7 +252,7 @@ export function ReceiptPreviewModal({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={imageUrl}
-                alt={`Nota ${transaction.category} ${transaction.date}`}
+                alt={merchant ? `Nota ${merchant}` : `Nota ${formatDateID(receiptDate)}`}
                 style={{
                   transform: `scale(${zoom}) rotate(${rotation}deg)`,
                   transformOrigin: "center center",

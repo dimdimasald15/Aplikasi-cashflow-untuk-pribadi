@@ -2,6 +2,7 @@ import { fieldClass, focusRing } from "./TransactionList";
 
 interface TransactionPaginationProps {
   total: number;
+  transactionCount: number;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -25,6 +26,7 @@ function pageNumbers(page: number, count: number): Array<number | "left-gap" | "
 
 export function TransactionPagination({
   total,
+  transactionCount,
   page,
   pageCount,
   pageSize,
@@ -34,7 +36,7 @@ export function TransactionPagination({
 }: TransactionPaginationProps) {
   const info = (
     <p role="status" className="text-xs text-muted">
-      Menampilkan {number.format(pageStart + 1)}–{number.format(Math.min(pageStart + pageSize, total))} dari {number.format(total)} transaksi
+      Menampilkan {number.format(pageStart + 1)}–{number.format(Math.min(pageStart + pageSize, total))} dari {number.format(total)} {transactionCount === total ? "transaksi" : `baris (${number.format(transactionCount)} transaksi)`}
     </p>
   );
 

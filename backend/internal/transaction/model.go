@@ -21,17 +21,19 @@ var (
 
 // Transaction represents a cashflow transaction record stored in PostgreSQL.
 type Transaction struct {
-	ID                 string                   `json:"id"`
-	UserID             string                   `json:"user_id"`
-	Type               category.TransactionType `json:"type"`
-	Amount             float64                  `json:"amount"`
-	Category           string                   `json:"category"`
-	Date               string                   `json:"date"`
-	Week               int                      `json:"week"`
-	Notes              string                   `json:"notes,omitempty"`
-	SourceImageURL     string                   `json:"source_image_url,omitempty"`
-	OCRConfidenceScore *float64                 `json:"ocr_confidence_score,omitempty"`
-	CreatedAt          time.Time                `json:"created_at"`
+	ID                  string                   `json:"id"`
+	UserID              string                   `json:"user_id"`
+	Type                category.TransactionType `json:"type"`
+	Amount              float64                  `json:"amount"`
+	Category            string                   `json:"category"`
+	Date                string                   `json:"date"`
+	Week                int                      `json:"week"`
+	Notes               string                   `json:"notes,omitempty"`
+	SourceImageURL      string                   `json:"source_image_url,omitempty"`
+	ReceiptMerchantName string                   `json:"receipt_merchant_name,omitempty"`
+	ReceiptTimestamp    string                   `json:"receipt_timestamp,omitempty"`
+	OCRConfidenceScore  *float64                 `json:"ocr_confidence_score,omitempty"`
+	CreatedAt           time.Time                `json:"created_at"`
 }
 
 // CreateInput holds validated payload fields for creating or updating a transaction.
@@ -48,9 +50,10 @@ type CreateInput struct {
 
 // ListFilter defines optional query parameters when listing user transactions.
 type ListFilter struct {
-	Month    string
-	Type     category.TransactionType
-	Category string
+	Month     string
+	Type      category.TransactionType
+	Category  string
+	ReceiptID string
 }
 
 // ValidationError marks client-side input mistakes so handlers return HTTP 400.

@@ -49,7 +49,7 @@ func NewHandler(store Store, categoryStore category.Store) *Handler {
 	}
 }
 
-// List returns authenticated user's transactions filtered by optional month, type, and category.
+// List returns authenticated user's transactions filtered by optional month, type, category, or receipt.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "transaction store is not configured")
@@ -78,10 +78,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		filterType = parsed
 	}
 
+	receiptID := strings.TrimSpace(r.URL.Query().Get("receipt_id"))
+	if receiptID != "" {
+		if id, ok := ExtractReceiptID("/api/v1/receipts/" + receiptID); !ok || id != receiptID {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid receipt_id")
+			return
+		}
+	}
+
 	filter := ListFilter{
-		Month:    month,
-		Type:     filterType,
-		Category: strings.TrimSpace(r.URL.Query().Get("category")),
+		Month:     month,
+		Type:      filterType,
+		Category:  strings.TrimSpace(r.URL.Query().Get("category")),
+		ReceiptID: receiptID,
 	}
 
 	items, err := h.store.List(r.Context(), authUser.UID, filter)
