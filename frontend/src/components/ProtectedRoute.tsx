@@ -16,24 +16,24 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (!firebaseReady) {
     return (
-      <div className="mx-auto my-16 max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-900">
+      <main role="alert" className="mx-4 my-12 max-w-lg rounded-card border border-hairline-strong bg-canvas p-5 wrap-anywhere text-body sm:mx-auto">
         <h2 className="text-base font-semibold">Firebase Belum Dikonfigurasi</h2>
         <p className="mt-2 text-sm">
           Isi variabel <code className="font-mono">NEXT_PUBLIC_FIREBASE_*</code>{" "}
           di <code className="font-mono">frontend/.env.local</code> untuk
           mengaktifkan autentikasi.
         </p>
-      </div>
+      </main>
     );
   }
 
   if (loading || !user) {
     return (
-      <div className="flex flex-1 items-center justify-center p-8">
-        <div className="text-sm font-medium text-slate-500">
-          Memeriksa sesi pengguna...
+      <main className="flex flex-1 items-center justify-center p-8">
+        <div role="status" className="text-sm font-medium text-muted">
+          {loading ? "Memeriksa sesi pengguna…" : "Mengalihkan ke halaman masuk…"}
         </div>
-      </div>
+      </main>
     );
   }
 

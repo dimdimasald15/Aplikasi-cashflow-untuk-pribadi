@@ -47,7 +47,7 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
             akuntansi bulanan.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setAllExpanded(true)}
@@ -65,8 +65,9 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
         </div>
       </div>
 
+      <p className="mb-2 text-xs text-muted lg:hidden">Geser tabel ke samping untuk melihat bulan lain.</p>
       <div
-        className="w-full overflow-x-auto rounded-card border border-hairline-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="w-full overflow-x-auto rounded-card border border-hairline-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         tabIndex={0}
         role="region"
         aria-label="Tabel pivot cashflow Jan sampai Des; dapat digulir horizontal"

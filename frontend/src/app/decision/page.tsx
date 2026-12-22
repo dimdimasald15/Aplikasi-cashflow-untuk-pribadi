@@ -200,11 +200,16 @@ export default function DecisionPage() {
               </details>
             </section>
 
-            <section aria-label="Hasil evaluasi" aria-busy={submitting} className="min-w-0">
+            <section aria-label="Hasil evaluasi" className="min-w-0 space-y-3">
               <p role="status" className="sr-only">
-                {result && `${result.item_name}: ${result.decision}, skor ${scoreFormat.format(result.total_score)} dari 100.`}
+                {!submitting && result && `${result.item_name}: ${result.decision}, skor ${scoreFormat.format(result.total_score)} dari 100.`}
               </p>
-              {!result ? (
+              {submitting && (
+                <p role="status" className="rounded-card border border-hairline-strong bg-canvas p-4 text-sm text-muted">
+                  {result ? "Evaluasi sedang diproses. Hasil sebelumnya masih ditampilkan." : "Evaluasi sedang diproses…"}
+                </p>
+              )}
+              {!result && !submitting && (
                 <div className="flex min-h-64 items-center justify-center rounded-card border border-dashed border-hairline-strong bg-canvas p-6 text-center">
                   <div className="max-w-sm">
                     <p className="text-sm font-bold text-ink">
@@ -215,7 +220,8 @@ export default function DecisionPage() {
                     </p>
                   </div>
                 </div>
-              ) : (
+              )}
+              {result && (
                 <article className="space-y-6 rounded-card border border-hairline-strong bg-canvas p-4 @md:p-6">
                   <div
                     className={`rounded-card border p-4 @md:p-6 ${

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { apiDownload, apiFetch } from "@/lib/api";
 import { formatDateID, rupiah } from "@/lib/format";
 import { extractBackendReceiptPath } from "@/lib/receipt";
@@ -174,8 +175,7 @@ export function ReceiptPreviewModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
+    <AppDialog labelledBy="receipt-preview-title" onClose={onClose} className="max-w-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="receipt-preview-title" className="text-xl font-bold text-ink">
@@ -211,7 +211,7 @@ export function ReceiptPreviewModal({
 
         <section aria-labelledby="receipt-notes-title" className="mt-3 rounded-card bg-canvas-soft px-3 py-2">
           <h3 id="receipt-notes-title" className="text-sm font-bold text-ink">Catatan</h3>
-          <ul className="mt-1 max-h-60 divide-y divide-hairline overflow-y-auto text-sm text-body">
+          <ul tabIndex={0} aria-labelledby="receipt-notes-title" className="mt-1 max-h-60 divide-y divide-hairline overflow-y-auto text-sm text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             {receiptItems.map((item) => (
               <li key={item.id} className="py-1.5 wrap-anywhere">
                 <span className="whitespace-pre-wrap">{item.notes?.trim() || "Tanpa catatan item"}</span>
@@ -263,7 +263,6 @@ export function ReceiptPreviewModal({
           ) : null}
         </div>
 
-      </div>
-    </div>
+    </AppDialog>
   );
 }

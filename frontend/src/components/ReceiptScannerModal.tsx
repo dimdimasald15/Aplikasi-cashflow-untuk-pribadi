@@ -1,5 +1,7 @@
 "use client";
 
+import { AppDialog } from "@/components/AppDialog";
+
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import type { OcrReceiptResponse } from "@/types/transaction";
@@ -131,8 +133,7 @@ export function ReceiptScannerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="receipt-scanner-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
+    <AppDialog labelledBy="receipt-scanner-title" onClose={onClose} busy={scanning} className="max-w-lg">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="receipt-scanner-title" className="text-xl font-bold text-ink">
@@ -334,8 +335,7 @@ export function ReceiptScannerModal({
             {scanning ? "Membaca struk…" : "Pindai struk"}
           </button>
         </div>
-      </div>
-    </div>
+    </AppDialog>
   );
 }
 

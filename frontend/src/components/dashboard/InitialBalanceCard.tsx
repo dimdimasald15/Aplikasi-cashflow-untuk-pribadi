@@ -76,12 +76,12 @@ export function InitialBalanceCard({
 
         <form
           onSubmit={handleSubmit}
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-w-0 flex-wrap items-center gap-2"
         >
           <label htmlFor="initial-balance-input" className="sr-only">
             Saldo Awal (Rp)
           </label>
-          <div className="flex min-h-11 items-center rounded-ctrl border border-hairline-strong bg-canvas px-3 focus-within:ring-2 focus-within:ring-primary">
+          <div className="flex min-h-11 max-w-full items-center rounded-ctrl border border-hairline-strong bg-canvas px-3 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
             <span className="text-sm text-muted">Rp</span>
             <input
               id="initial-balance-input"
@@ -93,7 +93,7 @@ export function InitialBalanceCard({
                 setDraftValue(e.target.value.replace(/\D/g, ""))
               }
               placeholder="0"
-              className="w-40 bg-transparent px-2 text-right text-sm tabular-nums text-ink outline-none"
+              className="w-40 min-w-0 bg-transparent px-2 text-right text-sm tabular-nums text-ink outline-none"
             />
           </div>
           <button
@@ -107,10 +107,10 @@ export function InitialBalanceCard({
       </div>
 
       {error && (
-        <p className="mt-2 text-xs font-medium text-danger">{error}</p>
+        <p role="alert" className="mt-2 text-sm wrap-anywhere text-danger">{error}</p>
       )}
       {success && (
-        <p className="mt-2 text-xs font-medium text-primary">{success}</p>
+        <p role="status" className="mt-2 text-sm text-primary">{success}</p>
       )}
     </section>
   );

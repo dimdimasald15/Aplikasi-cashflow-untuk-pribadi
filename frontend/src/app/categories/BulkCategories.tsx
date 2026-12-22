@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { apiFetch } from "@/lib/api";
 import { TRANSACTION_TYPES, type Category, type CategoryPayload, type TransactionType } from "@/types/transaction";
 
@@ -18,26 +19,11 @@ export function BulkCategoryDialog({ title, busy, onClose, children }: {
   onClose: () => void;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="category-bulk-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onClose();
-      }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-card border border-hairline-strong bg-canvas p-4 text-ink shadow-overlay backdrop:bg-ink/30 sm:p-6"
-    >
+    <AppDialog labelledBy="category-bulk-title" onClose={onClose} busy={busy} className="max-w-2xl">
       <h2 id="category-bulk-title" className="text-lg font-bold">{title}</h2>
       {children}
-    </dialog>
+    </AppDialog>
   );
 }
 

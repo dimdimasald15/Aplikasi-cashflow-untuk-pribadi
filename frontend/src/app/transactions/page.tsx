@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
+import { LoadError } from "@/components/LoadError";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ReceiptPreviewModal } from "@/components/ReceiptPreviewModal";
 import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
@@ -48,25 +51,6 @@ const summaryLabel = "flex items-center gap-2 text-xs font-medium text-muted";
 const summaryValue = "mt-1 min-w-0 text-lg font-bold [overflow-wrap:anywhere] tabular-nums text-ink @2xl:text-2xl";
 const maxBulkDeleteTransactions = 500;
 
-function focusOverlayButton(overlay: HTMLDivElement | null) {
-  overlay?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-}
-
-function handleDetailOverlayKey(event: KeyboardEvent<HTMLDivElement>, onDismiss: () => void) {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    onDismiss();
-  } else if (event.key === "Tab") {
-    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
-    if (first && last && event.target === (event.shiftKey ? first : last)) {
-      event.preventDefault();
-      (event.shiftKey ? last : first).focus();
-    }
-  }
-}
-
 export default function TransactionsPage() {
   return (
     <ProtectedRoute>
@@ -104,6 +88,7 @@ function TransactionsContent() {
     useState<boolean>(false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState<boolean>(false);
@@ -236,6 +221,11 @@ function TransactionsContent() {
     setDetailOpen(true);
   }
 
+  function openDelete(transaction: Transaction) {
+    setDeleteError(null);
+    setDeletingTx(transaction);
+  }
+
   function closeDetails(removed = false) {
     setDetailOpen(false);
     const trigger = detailTriggerRef.current;
@@ -305,15 +295,17 @@ function TransactionsContent() {
     if (!deletingTx) return;
     try {
       setDeleting(true);
+      setDeleteError(null);
       await apiFetch(`/api/v1/transactions/${deletingTx.id}`, {
         method: "DELETE",
       });
       if (detailOpen && detail?.transaction.id === deletingTx.id) closeDetails(true);
+      else requestAnimationFrame(() => listRef.current?.focus({ preventScroll: true }));
       setDeletingTx(null);
-      await loadTransactions();
+      setRetryCount((count) => count + 1);
       toast.success("Transaksi dihapus.");
     } catch (err) {
-      toast.error(
+      setDeleteError(
         err instanceof Error ? err.message : "Gagal menghapus transaksi."
       );
     } finally {
@@ -325,16 +317,18 @@ function TransactionsContent() {
     if (activeSelectedIds.length === 0 || tooManyToDelete) return;
     try {
       setBulkDeleting(true);
+      setDeleteError(null);
       await apiFetch<BulkDeleteResponse>("/api/v1/transactions/bulk-delete", {
         method: "POST",
         body: JSON.stringify({ ids: activeSelectedIds }),
       });
       setBulkConfirmOpen(false);
       setSelectedGroups([]);
-      await loadTransactions();
+      setRetryCount((count) => count + 1);
+      requestAnimationFrame(() => listRef.current?.focus({ preventScroll: true }));
       toast.success("Transaksi terpilih dihapus.");
     } catch (err) {
-      toast.error(
+      setDeleteError(
         err instanceof Error
           ? err.message
           : "Gagal menghapus transaksi terpilih."
@@ -623,12 +617,7 @@ function TransactionsContent() {
                 ))}
               </div>
             ) : error ? (
-              <div className="rounded-card border border-hairline-strong p-6 text-center">
-                <p role="alert" className="text-sm text-danger">{error}</p>
-                <button type="button" className={`mt-3 ${outlineButton}`} onClick={() => setRetryCount((count) => count + 1)}>
-                  Coba lagi
-                </button>
-              </div>
+              <LoadError message={error} onRetry={() => setRetryCount((count) => count + 1)} />
             ) : transactions.length === 0 ? (
               <div className="rounded-card border border-hairline-strong bg-canvas-soft p-6 text-center">
                 <svg aria-hidden="true" className="mx-auto size-16 text-primary" viewBox="0 0 64 64" fill="none">
@@ -638,11 +627,15 @@ function TransactionsContent() {
                 <p className="mt-3 text-sm text-body">
                   {typeFilter || categoryFilter
                     ? "Belum ada transaksi yang sesuai dengan filter."
-                    : "Belum ada transaksi bulan ini. Catat yang pertama atau scan struk."}
+                    : categories.length === 0
+                      ? "Buat kategori sebelum mencatat transaksi pertamamu."
+                      : "Belum ada transaksi pada periode ini. Catat yang pertama atau pindai struk."}
                 </p>
-                <button type="button" onClick={openCreateForm} disabled={categories.length === 0} className={`mt-4 ${primaryButton}`}>
-                  Tambah transaksi
-                </button>
+                {categories.length === 0 ? (
+                  <Link href="/categories" className={`mt-4 ${primaryButton}`}>Kelola kategori</Link>
+                ) : (
+                  <button type="button" onClick={openCreateForm} className={`mt-4 ${primaryButton}`}>Tambah transaksi</button>
+                )}
               </div>
             ) : (
               <>
@@ -662,7 +655,10 @@ function TransactionsContent() {
                       >
                         {bulkDownloadingReceipts ? "Mengunduh..." : `Unduh nota (${selectedReceiptTxIds.length})`}
                       </button>
-                      <button type="button" onClick={() => setBulkConfirmOpen(true)} disabled={tooManyToDelete} className={dangerButton}>Hapus</button>
+                      <button type="button" onClick={() => {
+                        setDeleteError(null);
+                        setBulkConfirmOpen(true);
+                      }} disabled={tooManyToDelete} className={dangerButton}>Hapus</button>
                     </div>
                     {tooManyToDelete && <p className="basis-full px-2 text-xs text-muted">Pilih maksimal {maxBulkDeleteTransactions} transaksi untuk hapus massal.</p>}
                   </div>
@@ -678,7 +674,7 @@ function TransactionsContent() {
                   onDetails={openDetails}
                   onPreview={setPreviewingTx}
                   onEdit={openEditForm}
-                  onDelete={setDeletingTx}
+                  onDelete={openDelete}
                 />
                 <TransactionPagination
                    total={groups.length}
@@ -705,24 +701,18 @@ function TransactionsContent() {
             closeDetails();
             openEditForm(tx);
           }}
-          onDelete={setDeletingTx}
+          onDelete={openDelete}
           onPreview={setPreviewingTx}
         />
 
         {previewingTx && (
-          <div
-            className={detailOpen ? "relative z-[56]" : undefined}
-            ref={detailOpen ? focusOverlayButton : undefined}
-            onKeyDown={detailOpen ? (event) => handleDetailOverlayKey(event, () => setPreviewingTx(null)) : undefined}
-          >
-            <ReceiptPreviewModal
-              key={previewingTx.id}
-              transaction={previewingTx}
-              items={previewReceiptItems}
-              loadAllItems={Boolean(monthFilter || typeFilter || categoryFilter)}
-              onClose={() => setPreviewingTx(null)}
-            />
-          </div>
+          <ReceiptPreviewModal
+            key={previewingTx.id}
+            transaction={previewingTx}
+            items={previewReceiptItems}
+            loadAllItems={Boolean(monthFilter || typeFilter || categoryFilter)}
+            onClose={() => setPreviewingTx(null)}
+          />
         )}
 
         {scannerOpen && (
@@ -760,26 +750,22 @@ function TransactionsContent() {
         )}
 
         {deletingTx && (
-          <div
-            className={`fixed inset-0 flex items-center justify-center bg-slate-900/40 px-4 ${detailOpen ? "z-[56]" : "z-50"}`}
-            onKeyDown={detailOpen ? (event) => handleDetailOverlayKey(event, () => { if (!deleting) setDeletingTx(null); }) : undefined}
-          >
-            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-              <h2 className="text-base font-bold text-slate-900">
+          <AppDialog labelledBy="delete-transaction-title" onClose={() => setDeletingTx(null)} busy={deleting} className="max-w-sm">
+              <h2 id="delete-transaction-title" className="text-base font-bold text-ink">
                 Hapus Transaksi?
               </h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm wrap-anywhere text-body">
                 Transaksi{" "}
                 <span className="font-semibold text-slate-900">
                   {deletingTx.category} ({formatIDR(deletingTx.amount)})
                 </span>{" "}
                 pada {formatTransactionDate(deletingTx.date)} akan dihapus permanen.
               </p>
-              <div className="mt-5 flex justify-end gap-2">
+              {deleteError && <p role="alert" className="mt-3 text-sm wrap-anywhere text-danger">{deleteError}</p>}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setDeletingTx(null)}
-                  autoFocus={detailOpen}
                   disabled={deleting}
                   className={outlineButton}
                 >
@@ -794,17 +780,15 @@ function TransactionsContent() {
                   {deleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>
               </div>
-            </div>
-          </div>
+          </AppDialog>
         )}
 
         {bulkConfirmOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-              <h2 className="text-base font-bold text-slate-900">
+          <AppDialog labelledBy="delete-transactions-title" onClose={() => setBulkConfirmOpen(false)} busy={bulkDeleting} className="max-w-sm">
+              <h2 id="delete-transactions-title" className="text-base font-bold text-ink">
                 Hapus {activeSelectedIds.length} Transaksi Terpilih?
               </h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-body">
                 Sebanyak{" "}
                 <span className="font-semibold text-slate-900">
                   {activeSelectedIds.length} transaksi
@@ -812,7 +796,8 @@ function TransactionsContent() {
                 yang Anda pilih akan dihapus permanen sekaligus. Tindakan ini
                 tidak dapat dibatalkan.
               </p>
-              <div className="mt-5 flex justify-end gap-2">
+              {deleteError && <p role="alert" className="mt-3 text-sm wrap-anywhere text-danger">{deleteError}</p>}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setBulkConfirmOpen(false)}
@@ -832,8 +817,7 @@ function TransactionsContent() {
                     : `Ya, Hapus (${activeSelectedIds.length})`}
                 </button>
               </div>
-            </div>
-          </div>
+          </AppDialog>
         )}
     </>
   );
