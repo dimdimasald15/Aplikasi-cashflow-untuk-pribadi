@@ -885,3 +885,198 @@ Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwin
 | `award-ribbon`, `marquee-ribbon`, carousel produk | Dipakai | Tidak dipakai | Tidak ada padanan fungsi |
 | Warna tipe transaksi, seri grafik, palet kategori | Tidak ada | Baru, diturunkan dari palet yang ada | Dibutuhkan 5 tipe, 4 seri garis, dan donut |
 | Mode gelap | Tidak ada | Ditunda | Di luar cakupan v1 |
+
+---
+
+# Lampiran — Perubahan Tampilan yang Belum Tercatat di DESIGN.md Awal
+
+> Lampiran ini ditambahkan pada 21 Desember 2026. Seluruh isi `DESIGN.md` awal di atas dipertahankan tanpa perubahan. Bagian berikut hanya mencatat keputusan tampilan dan pola implementasi yang muncul setelah dokumen awal ditulis — terutama alur OCR per item, pengelompokan transaksi per nota, halaman autentikasi, dialog bersama, serta pola loading/error. Bila ada perbedaan redaksi antara lampiran dan badan awal, badan awal tetap menjadi acuan token dan prinsip; lampiran menjelaskan perilaku yang kini berlaku di aplikasi.
+
+## A. Kerangka aplikasi dan navigasi
+
+- **Satu kerangka untuk halaman terproteksi.** Dashboard, Transaksi, Kategori, Anggaran, dan SPK memakai kerangka yang sama: nav-bar ponsel, sidebar desktop/tablet, dan tab bar bawah ponsel. Lebar konten maksimum tetap ±1200px.
+- **Marka bersama.** Marka dua lengkung (24px, `{colors.logo-lime}`) kini menjadi satu komponen bersama yang dipakai wordmark sidebar, nav-bar ponsel, dan band autentikasi. Wordmark teks tetap memakai `{colors.primary}`.
+- **Tautan lewati konten.** Di awal kerangka ada tautan “Lewati ke konten utama” yang hanya tampak saat fokus, menuju area konten utama. Area konten dapat menerima fokus (`tabindex="-1"`), sehingga urutan Tab sesudahnya mulai dari isi halaman.
+- **Drawer tablet sebagai dialog lokal.** Pada rentang tablet, sidebar penuh yang dibuka adalah overlay dengan scrim. Saat terbuka, Tab tetap berada di dalam sidebar; Escape menutup dan mengembalikan fokus ke tombol buka/tutup menu. Konten di belakangnya tidak ikut terTab.
+- **Menu ponsel.** Tombol “•••” membuka menu kecil berisi Kategori dan Keluar. Menu tertutup saat fokus berpindah keluar atau Escape ditekan. Alamat email pengguna boleh membungkus teks (`wrap-anywhere`) dan tidak boleh memaksa menu meluber; lebar menu dibatasi viewport.
+- **Ruang bawah ponsel.** Konten utama diberi ruang bawah ekstra yang mengikuti safe-area perangkat, agar isi terakhir tidak tertutup tab bar bawah.
+- **Navigasi samping dapat digulir sendiri** (`overflow-y-auto`) ketika tingginya terbatas, tanpa membuat seluruh halaman ikut bergerak.
+
+## B. Dialog bersama, status muat, dan galat
+
+### B.1 `{app-dialog}` — pola dialog yang dipakai ulang
+
+- Seluruh dialog aplikasi kini memakai satu pola berbasis `<dialog>` modal natif, bukan susunan `<div>` manual per halaman: form transaksi, scanner OCR, pisah struk, preview nota, form/hapus kategori, form/hapus anggaran, impor CSV, dan konfirmasi hapus transaksi.
+- Dialog diberi `aria-labelledby` ke judulnya, latar belakang halaman terkunci selama dialog modal terbuka, dan lebar dibatasi `calc(100% - 1.5rem)` dengan batas maksimum per jenis dialog.
+- Escape menutup dialog **kecuali** ketika operasi sedang berjalan (`busy`): form yang sedang menyimpan, scanner yang sedang membaca, impor yang sedang berjalan, dan penghapusan yang sedang berlangsung tidak dapat ditutup paksa. Tombol Batal/Tutup pada keadaan itu juga dinonaktifkan.
+- Permukaan dialog memakai `{colors.canvas}`, radius `{rounded.lg}`, border `{colors.hairline-strong}`, bayangan level overlay, dan backdrop `{colors.ink}` 30%. Padding dialog 16px di ponsel dan 24px di layar lebih besar.
+
+### B.2 `{load-error}` — pola gagal memuat
+
+- Kegagalan memuat daftar kini memakai kartu seragam: pesan galat dengan `role="alert"` dan tombol **Coba lagi**. Pola ini dipakai Transaksi, Kategori, Anggaran, dan Dashboard.
+- Keadaan ini harus dibedakan dari keadaan kosong: data yang gagal dimuat tidak boleh ditampilkan seolah-olah kosong.
+- **Dashboard mempertahankan data terakhir.** Saat periode berubah atau permintaan ulang gagal, band saldo dan visualisasi terakhir tetap tampil, disertai status “Memuat periode baru. Data terakhir masih ditampilkan.” atau pesan galat berantai “Data terakhir masih ditampilkan.” Ringkasan kategori di Dashboard mempunyai loading, error, dan kosongnya sendiri, terpisah dari analitik utama.
+- **Dialog hapus mempertahankan galat di dalam dialog.** Transaksi, kategori, dan anggaran yang gagal dihapus tetap membuka dialog konfirmasi dengan pesan galat di dalamnya, bukan hanya toast. Setelah berhasil, fokus dikembalikan ke daftar.
+
+### B.3 Keadaan kosong yang kini berlaku
+
+- **Transaksi:** bila belum ada kategori, keadaan kosong mengarahkan ke **Kelola kategori**; bila kategori sudah ada, pesannya “Belum ada transaksi pada periode ini. Catat yang pertama atau pindai struk.” dengan tombol **Tambah transaksi** dan ilustrasi nota 64px.
+- **Anggaran:** bila belum ada kategori Expense, pesannya meminta kategori pengeluaran dibuat lebih dahulu dan tombolnya **Kelola kategori**. Bila kategori ada tetapi anggaran periode kosong, pesannya memakai frasa “periode ini”, bukan selalu “bulan ini”.
+- **Kategori:** keadaan kosong global kini mempunyai satu kalimat ajakan dan tombol **Tambah kategori**. Keadaan kosong per tipe di dalam seksi tetap satu baris teks muted.
+
+## C. Autentikasi (Login dan Register)
+
+- Kedua halaman kini memakai satu kerangka kartu yang sama di atas band hijau gradien forest → primary. Wordmark “Arus Tenang” pada band memakai `{colors.lime-hero}` (`{typography.display-xl}` pada layar lebar, lebih kecil di ponsel), diikuti tagline **“Arus kas pribadi, tanpa panik.”**
+- Kartu formulir bertumpuk di atas band (radius `{rounded.lg}` / 8px, border `{colors.hairline-strong}`, padding 20px di ponsel dan 32px di layar lebih besar) dengan judul halaman `{heading-2}`: **“Masuk”** dan **“Buat akun”**, diikuti satu kalimat deskripsi.
+- Urutan aksi: form email/kata sandi dengan `{button-primary}` (“Masuk” / “Daftar”), pemisah “atau”, lalu **“Masuk dengan Google” / “Daftar dengan Google”** sebagai `{button-outline}`. Di bawahnya tautan bergantian (“Daftar” / “Masuk”) setinggi sentuh 44px. Tautan memakai `{colors.link}` dan bergaris bawah saat hover.
+- Status proses autentikasi Google tampil sebagai baris `{colors.mint-50}` dengan indikator berputar dan teks status; galat tampil sebagai alert berborder `{colors.error}`. Bila konfigurasi Firebase belum ada, tampil peringatan netral di atas kanvas lembut yang menyebut lokasi berkas lingkungan — pola ini bersifat pengembangan dan hanya muncul pada keadaan belum terkonfigurasi.
+- **Keputusan implementasi yang perlu dicatat:** band autentikasi yang sama kini juga dipakai Register. Badan awal `DESIGN.md` membatasi band hijau pada Dashboard dan Login, tetapi deskripsi `{auth-card}` menyebut Login/Register di atas band. Sampai perbedaan redaksi itu diputuskan, perilaku aplikasi saat ini adalah: **band autentikasi dipakai pada Login dan Register.** `lime-hero` tetap hanya dipakai untuk tulisan wordmark pada band tersebut.
+
+## D. Dashboard — perilaku tampilan kini
+
+- **Band saldo dipertahankan selama memuat ulang.** Ketika pengguna mengganti tahun/bulan, band dan grafik terakhir tidak dikosongkan; status memuat tampil terpisah dan galat ditampilkan sebagai `{load-error}` di atas data terakhir.
+- Judul halaman kini menyapa pengguna secara personal (“Selamat Datang, {email}”) dengan teks yang boleh membungkus. Email panjang tidak boleh memotong baris atau meluber.
+- Pemilih tahun berada pada kotak berborder hairline-strong dengan label “Tahun” dan `select` setinggi 44px. Tautan **Kelola Transaksi** memakai `{button-primary}`; **SPK Belanja** memakai gaya outline terang.
+- Label periode donut diturunkan dari bulan data yang benar-benar dikembalikan backend, bukan dari bulan yang baru dipilih pengguna selama data belum berubah.
+- Donut tetap membawa legenda lengkap (nama kategori + persen + nominal); daftar legenda dapat digulir secara vertikal dan namanya membungkus.
+- Di bawah judul tabel pivot terdapat petunjuk kecil “Geser tabel ke samping untuk melihat bulan lain.” pada lebar di bawah desktop viewport.
+- Kartu profil kini berjudul **“Profil pengguna”** (bukan istilah sinkronisasi lama). UID tetap `truncate`, email membungkus, dan galat sinkronisasi tampil dengan tombol **Coba Sinkronisasi Ulang**.
+
+## E. Transaksi — pengelompokan per nota
+
+Perubahan ini adalah tambahan penting setelah `DESIGN.md` awal dan tidak boleh dibaca sebagai baris transaksi biasa.
+
+- **Satu nota = satu grup.** Transaksi-transaksi yang menunjuk foto nota yang sama dikelompokkan menjadi satu grup nota di daftar. Grup selalu utuh pada halaman paginasi yang sama; paginasi menghitung **grup/baris tampilan**, sedangkan informasi total tetap dapat menyebut jumlah transaksi.
+- **Kepala grup nota.** Kepala grup menampilkan:
+  - satu checkbox untuk seluruh grup;
+  - tanggal nota;
+  - tombol lipat berlabel **“Nota — {nama merchant} · {N} transaksi”** (nama merchant dihilangkan bila kosong, menjadi “Nota · {N} transaksi”);
+  - total bertanda grup: positif memakai `+` dan teks `{colors.primary}`, negatif memakai `−` dari formatter Rupiah dalam `{colors.ink}` — bukan merah;
+  - satu tombol ikon nota untuk membuka Preview Nota yang sama untuk seluruh grup.
+- **Keadaan awal grup: terbuka.** Rincian transaksi di dalam grup tampil secara default (*default jangan collapse*). Tombol kepala tetap dapat melipat/membuka rincian dengan `aria-expanded` dan `aria-controls`.
+- **Baris di dalam grup** mempertahankan bentuk `{transaction-row}` penuh (kategori + chip tipe, nominal bertanda, detail/ubah/hapus), tetapi **tidak** mempunyai checkbox sendiri dan tidak mempunyai ikon nota per baris. Satu-satunya checkbox dan satu-satunya pintu preview nota adalah kepala grup.
+- **Pemilihan massal bekerja per grup.** Bilah aksi menampilkan jumlah grup dipilih; bila jumlah transaksi berbeda, teksnya menjadi “{N grup} dipilih · {M} transaksi”. Tombol unduh di bilah ini menghitung **nota berbeda**, bukan transaksi: memilih grup berisi 8 transaksi menghasilkan label **“Unduh nota (1)”** dan arsip berisi satu foto nota.
+- Tombol **Download Nota** di kepala halaman mengikuti aturan yang sama: yang dihitung adalah nota berbeda pada daftar terfilter. Backend juga mendeduplikasi file nota yang sama saat membuat ZIP.
+- Hapus massal dibatasi 500 transaksi; bila pilihan grup melampauinya, tombol Hapus dinonaktifkan dan keterangan batasnya tampil di bilah aksi.
+
+## F. Form transaksi — rincian kini
+
+- Pemilih tipe memakai tombol toggle dengan `aria-pressed`; pilihan aktif memakai wash mint dan teks `{colors.forest}`, lalu baris kedua menunjukkan arah kas **“+ Saldo Kas” / “− Saldo Kas”**. Nama tipe mengikuti label spesifikasi yang dipakai aplikasi.
+- Field nominal adalah contoh acuan `{field-container}` yang lengkap: prefix “Rp” di dalam pembungkus, input transparan rata kanan `tabular-nums`, pemisah ribuan otomatis dengan posisi kursor dipertahankan, dan ring fokus pada pembungkus.
+- Pada mode ubah, field **“Minggu ke-”** tampil sebagai pilihan 1–5. Pada mode tambah, minggu hanya ditunjukkan sebagai teks otomatis di bawah tanggal.
+- Tautan kecil **Kelola** di samping label kategori mengarah ke halaman Kategori. Bila kategori tersimpan tidak ada dalam daftar terfilter, pilihan itu tetap tampil sebagai opsi “(tersimpan)” agar nilainya tidak hilang diam-diam.
+- Penghitung karakter catatan muncul mulai 401 karakter, rata kanan, `tabular-nums`, warna `{colors.muted}`.
+
+## G. OCR — scanner, pisah per item, dan preview
+
+### G.1 Scanner
+
+- Dropzone tetap satu-satunya elemen putus-putus dan memuat dua tombol setinggi sentuh: **Pilih Gambar** dan **Ambil Foto Kamera**. Setelah gambar dipilih, pratinjau tampil dengan baris metadata: dimensi terkompresi, ukuran siap kirim, dan ukuran asli bila lebih kecil; aksinya **Ganti File** dan **Foto Ulang**.
+- Selama membaca, pratinjau ditutup overlay kanvas lembut berisi kerangka abu dan teks “Membaca struk…”.
+- Galat format/ukuran selalu menyebut penyebab dan batasnya; keadaan itu memakai wilayah alert berborder `{colors.error}`.
+
+### G.2 Pisah struk per item — `{receipt-split}`
+
+Alur OCR kini bercabang: setelah struk terbaca, pengguna meninjau hasil pada layar **Pisah struk per item**, bukan langsung mengisi form transaksi tunggal.
+
+- Judul adalah nama tindakan itu sendiri: **“Pisah struk per item”**. Baris pembuka memuat nama merchant (tebal) bila ada, diikuti petunjuk bahwa kategori dipilih per item dan foto yang sama dilampirkan ke semua transaksi.
+- Bagian atas berisi **Tanggal transaksi** dan **Total sesuai struk (Rp)**. Total awal adalah grand total OCR dan dapat dikoreksi pengguna.
+- Setiap item adalah kartu berborder hairline-strong berisi checkbox pilihan massal (bila lebih dari satu item), nomor “Item {n}”, tombol **Hapus**, lalu tiga field: nama item, nominal Rupiah, dan kategori. Kategori yang tersedia adalah kategori bertipe `EXPENSE`.
+- **Terapkan kategori massal lokal:** pengguna mencentang satu atau beberapa item, memilih kategori pada bilah mint-50, lalu **Terapkan ({n})**. Kategori terpilih diterapkan hanya ke baris yang dicentang dan centang baris itu dilepas.
+- **Tambah item** menambah baris kosong; menghapus item tidak mengarang pengganti. Batas aman satu struk adalah 500 item.
+- Ringkasan bawah selalu menampilkan **Total struk**, **Total item ({n})**, dan **Selisih** dalam angka tabular. Bila selisih bukan nol, pesan di bawahnya mengarahkan pengguna memeriksa item terlewat, diskon, atau pajak, dan memakai nominal akhir per item atau menambah baris biaya lain.
+- Tombol akhir adalah **Simpan semua**. Penyimpanan ditolak di klien maupun server bila total item tidak sama dengan total struk, bila ada item tanpa nama/nominal/kategori yang valid, atau bila kategori bukan kategori Expense milik pengguna. Seluruh item disimpan sekaligus atau tidak sama sekali, dan seluruhnya menaut ke nota yang sama.
+
+### G.3 Harga baris OCR
+
+- Harga awal setiap baris pada layar pisah adalah **subtotal satu baris untuk seluruh kuantitas**, setelah diskon khusus barang bila tertera — bukan harga satuan dan bukan hasil membagi diskon/pajak tingkat struk secara proporsional.
+- Karena itu, selisih antara subtotal baris dan grand total wajar adanya. Selisih tersebut diselesaikan pengguna secara eksplisit, bukan ditambal otomatis oleh sistem.
+
+### G.4 Preview Nota — isi kini
+
+- Judul dialog adalah **“Pratinjau nota — {nama merchant}”** bila merchant terbaca; tanpa merchant cukup “Pratinjau nota”.
+- Baris di bawah judul **hanya timestamp nota**: tanggal terformat id-ID dan jam bila tersedia. Kategori dan harga transaksi yang membuka tidak lagi mengiringi timestamp.
+- Bagian **Catatan** adalah daftar seluruh transaksi pada nota yang sama dengan format satu baris per transaksi:
+
+  > `{catatan item} — {kategori} — {harga}`
+
+  Daftar ini dapat digulir dengan keyboard, memakai pemisah hairline, dan tetap menampilkan item yang tersembunyi oleh filter daftar bila data dapat dimuat berdasarkan nota. Selama pemuatan tampil status “Memuat semua item nota…”; bila daftar lengkap gagal dimuat, tampil status bahwa item yang sudah dimuat tetap ditampilkan.
+- Toolbar tetap berurutan: Perbesar, Perkecil, Atur ulang, Putar 90°, Buka di tab baru, Unduh nota — masing-masing ikon lingkaran mint-50 dengan label aksesibel dan tooltip. Persentase zoom tampil sebagai teks tabular di samping toolbar.
+- Gambar nota privat dimuat sebagai blob dan ditampilkan dengan `<img>` biasa; pengecualian ini dicatat karena sumber gambar bukan berkas statis yang dapat dioptimalkan `next/image`.
+
+### G.5 Panel detail — rincian kini
+
+- Panel memakai permukaan `{colors.canvas}`, scrim `{colors.ink}` 30%, lebar penuh di ponsel dan maksimal 448px di atasnya, serta footer **Ubah transaksi** (`{button-primary}`) dan **Hapus transaksi** (`{button-danger}`) yang menempel di bawah.
+- Baris atas menampilkan chip tipe dan nominal besar bertanda; daftar detail menampilkan Tanggal, Minggu, Kategori (titik warna + nama), Tipe, dan Catatan penuh yang membungkus.
+- Bagian Nota menampilkan kerangka abu saat gambar dimuat, pesan + **Coba lagi** bila gagal, dan setelah berhasil tombol **Perbesar** serta **Unduh nota**. Alt gambar saat ini masih generik “Nota transaksi”.
+
+## H. Kategori — aksi massal dan kartu kini
+
+- Halaman mempunyai dua aksi kepala: **Tambah massal** sebagai aksi sekunder dan **+ Tambah Kategori** sebagai aksi primer. Judul memakai sentence case (“Kategori transaksi”), tanpa eyebrow.
+- Tiap tipe transaksi adalah satu seksi dengan chip tipe (titik warna tipe + label), deskripsi tipe, dan tautan **+ Tambah di {tipe}**.
+- Kartu kategori menampilkan checkbox pilihan massal, swatch warna, nama (dipotong satu baris), chip status **“Bisa diubah” / “Terkunci”**, switch `role="switch"`, lalu aksi Ubah/Hapus sebagai teks. Kategori terkunci memakai permukaan kanvas lembut; kategori aktif memakai kanvas putih.
+- Bilah pilih massal hanya muncul bila ada kategori yang dapat diubah: checkbox **Pilih semua kategori yang bisa dihapus** (dengan state tidak tentu), hitungan “{n} dipilih”, dan **Hapus terpilih**.
+- **Tambah kategori massal** membuka dialog berisi baris-baris kategori (nama, tipe, warna, hapus baris) dengan tombol **Tambah baris**. Kegagalan per baris ditampilkan pada barisnya; baris yang berhasil disimpan segera muncul di daftar dan baris gagal tertinggal untuk diperbaiki. Pemberitahuan hasil tampil sebagai status di halaman.
+- **Hapus kategori terpilih** membuka konfirmasi yang mencantumkan nama kategori satu per satu. Kegagalan penghapusan dicantumkan di dalam dialog dan tombol berubah menjadi **Coba lagi**; kategori yang berhasil langsung hilang dari daftar.
+- Kalimat konfirmasi perubahan nama/tipe pada form tetap: “Jika nama atau tipe diubah, transaksi dengan kategori ini ikut diperbarui.”
+
+## I. Anggaran — rincian kini
+
+- Pemilih periode adalah `{period-switcher}` berbentuk pill mint-50: tombol ‹ dan › lingkaran 44px mengapit **input bulan** yang dapat diketik/dipilih pengguna. Input itu sendiri berlabel aksesibel “Periode anggaran”. Ini adalah penyimpangan yang disengaja dari pola label+dropdown tahun di badan awal karena memudahkan pindah bulan jauh.
+- Tombol **+ Tetapkan Anggaran** dinonaktifkan selama memuat, ketika ada galat muat, atau ketika belum ada kategori Expense. Pada keadaan kosong tanpa kategori Expense, ajakannya adalah **Kelola kategori**.
+- Kartu anggaran memakai `{budget-card}` dengan nama kategori, label bulan, teks pemakaian terpakai dalam persen id-ID (“{x}% terpakai”) rata kanan, lalu bar progres: bagian sampai 100% memakai `{colors.primary}`; bagian lebihnya `{colors.error}`. Teks **“Melebihi batas Rp …”** selalu menyertai warna merah.
+- Angka **Terpakai** dan **Batas** memakai ukuran stat 24px tebal dan boleh membungkus; keduanya tidak boleh terpotong pada kartu sempit.
+- Grid kartu mengikuti kontainer: satu kolom kecil, dua kolom mulai `@2xl`, tiga kolom mulai `@5xl`.
+
+## J. SPK Belanja — rincian kini
+
+- Kepala halaman memakai judul **“SPK Belanja”** + satu kalimat penjelasan, tanpa eyebrow.
+- Form berada pada kartu **“Rencana pembelian”**: Nama Barang, Harga Barang (Rp), dan pemilih urgensi.
+- `{segmented-urgency}` kini memakai radio asli yang hanya tampil sebagai kotak angka 1–5 setinggi 44px. Keadaan terpilih adalah isian `{colors.primary}`. Label ujung **“Bisa ditunda”** dan **“Mendesak”** tampil di bawah kelompok, diikuti label penuh urgensi terpilih. Setiap radio mempunyai nama aksesibel lengkap (“1 — Sekadar keinginan / impulsif”, dst.).
+- Aturan evaluasi berada dalam elemen `<details>` berjudul **“Aturan evaluasi”** agar ringkas secara default, dengan tiga kelompok: batas aman, skor berbobot, dan ambang putusan.
+- Hasil evaluasi adalah satu kartu artikel. Kata putusan memakai `{display-lg}` di dalam `{verdict-beli}` (hijau tua, teks putih) atau `{verdict-hold}` (kanvas lembut berborder). Di bawahnya nama barang dan harga, lalu alasan — berjudul **“Alasan rekomendasi”** bila hard rules lolos, atau **“Batas aman yang tidak terpenuhi”** bila terkena hard rule.
+- Tiap indikator menampilkan label, skor mentah “{x} / 100”, bar mint/primary, baris bobot dan poin tertimbang dalam tabular-nums, serta detail indikator. Blok **“Skor total (S)”** memakai permukaan kanvas lembut dengan angka 24px.
+- Ringkasan arus kas memakai daftar `<dl>` dua kolom: Saldo Kas Total, Free Cashflow, Pemasukan Bulan Ini, Pengeluaran Bulan Ini, Investasi Bulan Ini, dan Hutang Aktif beserta persentasenya.
+- Selama evaluasi ulang, hasil sebelumnya tetap terlihat dan status “Evaluasi sedang diproses…” tampil terpisah. Ringkasan keputusan untuk pembaca layar hanya diperbarui setelah proses selesai.
+
+## K. Impor/Ekspor CSV
+
+- Komponen yang sama dipakai di Dashboard dan Transaksi. Tombol **Export CSV** dan **Import CSV** adalah tombol utilitas terang setinggi 44px; dalam dialognya tersedia penjelasan header wajib, format nominal dan delimiter yang didukung, pilihan berkas, hasil impor, dan daftar kategori baru yang dibuat sebagai `EXPENSE`.
+- Keberhasilan impor tampil sebagai status mint lembut; kegagalan tampil sebagai alert dialog. Ekspor yang gagal membuka dialog yang sama agar galatnya terlihat.
+
+## L. Komponen/pola implementasi yang kini dipakai ulang
+
+| Nama dalam kode | Peran tampilan |
+|---|---|
+| `AppDialog` | Satu pola dialog modal untuk seluruh aplikasi (lihat B.1). |
+| `LoadError` | Kartu galat muat + **Coba lagi** (lihat B.2). |
+| `AuthCard` / `BrandMark` | Kerangka Login/Register dan marka bersama (lihat C). |
+| `ReceiptGroup` | Kepala grup satu-nota di daftar transaksi (lihat E). |
+| `ReceiptSplitModal` | Layar tinjau pisah struk per item (lihat G.2). |
+| `TransactionDetailPanel` | Panel geser detail transaksi (lihat G.5). |
+| `BulkCategories` | Dialog tambah massal dan konfirmasi hapus massal kategori (lihat H). |
+| `CsvImportExportBar` | Aksi dan dialog CSV bersama (lihat K). |
+
+## M. Status implementasi per 21 Desember 2026 (bukan aturan baru)
+
+Bagian ini mencatat kondisi kode saat lampiran dibuat agar `DESIGN-BARU.md` tidak dibaca sebagai klaim bahwa semua halaman sudah selesai. Item berikut masih menyimpang dari badan awal dan sebaiknya diperlakukan sebagai pekerjaan poles lanjutan, bukan pola yang harus ditiru:
+
+- **Landing** `/` masih halaman status teknis bertoken lama, bukan landing bertoken Arus Tenang.
+- **Smart Insights** masih memakai panel putih/slate, bayangan kartu, dan merah untuk defisit; belum menjadi `{insight-panel}` lime.
+- **Badge ringkasan kategori di Dashboard** masih memakai kelas palet bawaan, termasuk nuansa rose untuk Expense.
+- **Pola `{field-container}` dan galat per-field** belum diterapkan merata; banyak form masih memakai border langsung pada input dan satu alert umum di atas form.
+- **Baris grup pivot** masih hanya dapat dibuka dengan klik mouse; belum ada tombol keyboard dengan `aria-expanded`.
+- **Beberapa target sentuh** (tutup toast, switch kategori, swatch warna, teks Ubah/Hapus kategori) masih di bawah 44px.
+- **Pemilih warna kategori** masih menyediakan color picker bebas di luar 10 swatch yang ditetapkan badan awal.
+- **Grid ringkasan Transaksi** memakai breakpoint `@6xl` yang tidak tercapai pada lebar konten maksimum saat ini, sehingga lima kolom belum terjadi.
+- **Komponen detail lama** (`TransactionDetails`) tidak lagi dipakai dan tidak boleh dijadikan acuan tampilan; panel aktif adalah `TransactionDetailPanel`.
+
+## N. Aturan tambahan yang kini berlaku
+
+- **Satu nota, satu pilihan.** Di daftar transaksi, checkbox dan unduhan selalu dihitung per nota berbeda, bukan per baris transaksi.
+- **Grup nota terbuka secara default.** Rincian item nota langsung terlihat; pelipatan adalah pilihan pengguna, bukan keadaan awal.
+- **Nama merchant adalah konteks utama nota.** Ia tampil pada kepala grup daftar dan judul Preview Nota; timestamp tetap menjadi satu-satunya metadata waktu di preview.
+- **Harga item OCR adalah subtotal baris.** Jangan menyamarkan selisih diskon/pajak tingkat struk sebagai harga item.
+- **Dialog yang gagal tidak hilang.** Form dan konfirmasi hapus tetap terbuka dengan galat di dalamnya agar pengguna dapat memperbaiki dan mencoba lagi tanpa kehilangan konteks.
+- **Loading tidak menghapus data yang sudah ada** di Dashboard: data terakhir tetap tampil dengan status yang jujur.
+- **Galat muat selalu mempunyai jalan keluar**: tombol **Coba lagi** tidak boleh digantikan oleh keadaan kosong.
