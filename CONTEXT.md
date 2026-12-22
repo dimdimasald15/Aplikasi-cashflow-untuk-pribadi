@@ -14,7 +14,7 @@ Aturan ketat:
 - Alur OCR utama saat ini: scan struk → review **Pisah struk per item** → simpan atomik bila total item sama dengan total struk. Transaksi-transaksi tersebut mengelompok di daftar berdasarkan nota yang sama (satu checkbox dan satu preview per nota), dan unduhan nota selalu dihitung per nota berbeda.
 
 Sumber kebenaran dokumen:
-- Tampilan/UI: `DESIGN.md` (jangan memelihara dokumen desain paralel; `DESIGN-BARU.md` hanyalah snapshot gabungan sekali ini).
+- Tampilan/UI: `DESIGN.md` (satu-satunya sumber kebenaran desain; jangan memelihara dokumen desain paralel).
 - Perilaku fitur/bisnis: `docs/prd.md`.
 - Teknis, endpoint, dan pola implementasi: `docs/architecture.md` dan `docs/feature-map.md`.
 - Env, deploy, dan checklist pasca-deploy: `docs/deployment.md`.
