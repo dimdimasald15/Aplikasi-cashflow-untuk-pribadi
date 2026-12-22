@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+html:has(dialog[data-app-dialog]:modal) {
+  overflow: hidden;
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;

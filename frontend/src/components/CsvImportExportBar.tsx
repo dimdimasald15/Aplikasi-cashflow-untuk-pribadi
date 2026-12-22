@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { apiDownload, apiFetch } from "@/lib/api";
 import type { CsvImportResponse, TransactionType } from "@/types/transaction";
 
@@ -126,17 +127,17 @@ export function CsvImportExportBar({
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <AppDialog labelledBy="csv-dialog-title" onClose={() => setModalOpen(false)} busy={importing} className="max-w-lg">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 id="csv-dialog-title" className="text-lg font-bold text-ink">
                 Import / Export CSV Transaksi
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
+                disabled={importing}
                 aria-label="Tutup"
-                className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="grid size-11 shrink-0 place-items-center rounded-ctrl text-muted hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -176,13 +177,13 @@ export function CsvImportExportBar({
             </div>
 
             {error && (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div role="alert" className="mt-4 rounded-card border border-danger p-3 text-sm wrap-anywhere text-danger">
                 {error}
               </div>
             )}
 
             {result && (
-              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-800">
+              <div role="status" className="mt-4 rounded-card bg-mint-50 p-3.5 text-sm text-forest">
                 <p className="font-semibold">
                   Berhasil mengimpor {result.imported_count} transaksi.
                 </p>
@@ -222,16 +223,16 @@ export function CsvImportExportBar({
                   setSelectedFile(e.target.files?.[0] ?? null);
                   setError(null);
                 }}
-                className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                className="mt-1.5 block min-h-11 w-full min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-xs text-body file:mr-3 file:rounded-ctrl file:border-0 file:bg-mint-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-forest hover:file:bg-mint-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={importing}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="min-h-11 rounded-ctrl border border-hairline-strong px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
               >
                 Tutup
               </button>
@@ -239,13 +240,12 @@ export function CsvImportExportBar({
                 type="button"
                 onClick={handleUpload}
                 disabled={importing || !selectedFile}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-11 rounded-ctrl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {importing ? "Mengimpor..." : "Upload & Import"}
               </button>
             </div>
-          </div>
-        </div>
+        </AppDialog>
       )}
     </>
   );

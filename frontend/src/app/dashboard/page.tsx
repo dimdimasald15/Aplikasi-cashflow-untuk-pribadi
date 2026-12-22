@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
+import { LoadError } from "@/components/LoadError";
 import { CashflowLineChart } from "@/components/dashboard/CashflowLineChart";
 import { CashflowPivotTable } from "@/components/dashboard/CashflowPivotTable";
 import { ExpenseDonutChart } from "@/components/dashboard/ExpenseDonutChart";
@@ -33,9 +34,9 @@ function BalanceStatChip({
   className?: string;
 }) {
   return (
-    <div className={`rounded-card bg-canvas px-4 py-3 ${className}`}>
+    <div className={`min-w-0 rounded-card bg-canvas px-4 py-3 ${className}`}>
       <p className="text-xs font-medium text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-ink">
+      <p className="mt-1 text-xl font-bold wrap-anywhere tabular-nums text-ink sm:text-2xl">
         {rupiah(value)}
       </p>
     </div>
@@ -61,7 +62,7 @@ function BalanceBand({
       <p className="text-xs font-bold tracking-wider text-on-primary uppercase">
         Saldo Kas
       </p>
-      <p className="mt-2 text-[40px] leading-[1.15] font-bold tabular-nums">
+      <p className="mt-2 text-[40px] leading-[1.15] font-bold wrap-anywhere tabular-nums">
         {rupiah(saldoKas)}
       </p>
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
@@ -85,8 +86,12 @@ export default function DashboardPage() {
   const [analytics, setAnalytics] =
     useState<DashboardAnalyticsResponse | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [categoriesAttempt, setCategoriesAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [analyticsAttempt, setAnalyticsAttempt] = useState(0);
 
   const effectiveYear = selectedYear ?? analytics?.year;
   const effectiveMonthNum =
@@ -113,12 +118,16 @@ export default function DashboardPage() {
     async function loadCategories() {
       if (!user) return;
       try {
+        setCategoriesLoading(true);
+        setCategoriesError(null);
         const catRes = await apiFetch<CategoriesResponse>("/api/v1/categories");
         if (active) {
           setCategories(catRes.categories ?? []);
         }
-      } catch {
-        // category summary failure will be reflected via analytics error if global
+      } catch (err) {
+        if (active) setCategoriesError(err instanceof Error ? err.message : "Gagal memuat ringkasan kategori.");
+      } finally {
+        if (active) setCategoriesLoading(false);
       }
     }
 
@@ -126,7 +135,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, categoriesAttempt]);
 
   useEffect(() => {
     let active = true;
@@ -160,7 +169,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [user, analyticsPath]);
+  }, [user, analyticsPath, analyticsAttempt]);
 
   const displayYear = effectiveYear ?? 2026;
   const displayMonthNum = effectiveMonthNum ?? 1;
@@ -169,7 +178,7 @@ export default function DashboardPage() {
       ? analytics.available_years
       : [displayYear];
 
-  const monthIndex = displayMonthNum - 1;
+  const monthIndex = Number(analytics?.month.split("-")[1] ?? 1) - 1;
   const saldoKas = analytics?.pivot_table.saldo_monthly[monthIndex] ?? 0;
   const investmentBulanIni =
     analytics?.pivot_table.groups.find((g) => g.type === "INVESTMENT")
@@ -179,7 +188,7 @@ export default function DashboardPage() {
     <ProtectedRoute>
       <AppShell wide>
         <div className="space-y-6">
-          {!loading && analytics && (
+          {analytics && (
             <BalanceBand
               saldoKas={saldoKas}
               totalIncome={analytics.insights.current_month_total_income}
@@ -189,8 +198,8 @@ export default function DashboardPage() {
           )}
 
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="text-[28px] leading-[1.25] font-bold text-ink">
+            <div className="min-w-0">
+              <h1 className="text-[28px] leading-[1.25] font-bold wrap-anywhere text-ink">
                 Selamat Datang{user?.email ? `, ${user.email}` : ""}
               </h1>
               <p className="mt-1 text-base text-body">
@@ -217,7 +226,7 @@ export default function DashboardPage() {
                       setSelectedMonthNum(displayMonthNum);
                     }
                   }}
-                  className="bg-transparent text-sm font-bold text-ink focus:outline-none"
+                  className="min-h-11 bg-transparent text-sm font-bold text-ink focus:outline-none"
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr}>
@@ -248,16 +257,19 @@ export default function DashboardPage() {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              {error}
+            <LoadError
+              message={analytics ? `${error} Data terakhir masih ditampilkan.` : error}
+              onRetry={() => setAnalyticsAttempt((attempt) => attempt + 1)}
+            />
+          )}
+
+          {loading && (
+            <div role="status" className="rounded-card border border-hairline-strong bg-canvas p-4 text-sm text-muted">
+              {analytics ? "Memuat periode baru. Data terakhir masih ditampilkan." : "Memuat visualisasi arus kas…"}
             </div>
           )}
 
-          {loading || !analytics ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-              Memuat visualisasi cashflow...
-            </div>
-          ) : (
+          {analytics && (
             <>
               <InitialBalanceCard
                 currentBalance={analytics.pivot_table.initial_balance}
@@ -299,9 +311,9 @@ export default function DashboardPage() {
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Status Profil User (Firestore Sync)
+            <section className="min-w-0 rounded-card border border-hairline-strong bg-canvas p-5">
+              <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
+                Profil pengguna
               </h2>
               {syncedProfile ? (
                 <dl className="mt-3 space-y-1.5 text-xs">
@@ -313,7 +325,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-slate-500">Email</dt>
-                    <dd className="text-slate-900">{syncedProfile.email}</dd>
+                    <dd className="min-w-0 text-right wrap-anywhere text-ink">{syncedProfile.email}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-slate-500">Terdaftar</dt>
@@ -326,35 +338,42 @@ export default function DashboardPage() {
                 </dl>
               ) : syncError ? (
                 <div className="mt-3 space-y-2">
-                  <p className="text-xs text-red-600">{syncError}</p>
+                  <p role="alert" className="text-sm wrap-anywhere text-danger">{syncError}</p>
                   <button
                     type="button"
                     onClick={refreshSync}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="min-h-11 rounded-ctrl border border-hairline-strong px-3 text-xs font-bold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Coba Sinkronisasi Ulang
                   </button>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-slate-500">
-                  Menyinkronkan profil dengan backend...
+                <p role="status" className="mt-3 text-sm text-muted">
+                  Menyinkronkan profil…
                 </p>
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <section className="min-w-0 rounded-card border border-hairline-strong bg-canvas p-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
                   Ringkasan Kategori (5 Tipe)
                 </h2>
                 <Link
                   href="/categories"
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                  className="inline-flex min-h-11 items-center rounded-ctrl text-xs font-bold text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   Kelola Kategori
                 </Link>
               </div>
-              <ul className="mt-3 space-y-1.5">
+              {categoriesLoading ? (
+                <p role="status" className="mt-3 text-sm text-muted">Memuat ringkasan kategori…</p>
+              ) : categoriesError ? (
+                <LoadError message={categoriesError} onRetry={() => setCategoriesAttempt((attempt) => attempt + 1)} />
+              ) : categories.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">Belum ada kategori transaksi.</p>
+              ) : (
+                <ul className="mt-3 space-y-1.5">
                 {TRANSACTION_TYPES.map((t) => {
                   const count = categories.filter(
                     (c) => c.type === t.value
@@ -375,7 +394,8 @@ export default function DashboardPage() {
                     </li>
                   );
                 })}
-              </ul>
+                </ul>
+              )}
             </section>
           </div>
         </div>

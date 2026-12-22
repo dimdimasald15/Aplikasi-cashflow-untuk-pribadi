@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { apiFetch } from "@/lib/api";
 import { extractDateInputFromISO, rupiah } from "@/lib/format";
 import type { Category, OcrReceiptResponse } from "@/types/transaction";
@@ -30,7 +31,6 @@ function draftAmount(amount: number) {
 }
 
 export function ReceiptSplitModal({ receipt, categories, onSaved, onClose }: ReceiptSplitModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const nextId = useRef(Math.max(receipt.raw_items.length, 1));
   const saving = useRef(false);
   const [items, setItems] = useState<ItemDraft[]>(() =>
@@ -54,12 +54,6 @@ export function ReceiptSplitModal({ receipt, categories, onSaved, onClose }: Rec
   const selectedCount = items.filter((item) => item.selected).length;
   const itemTotal = items.reduce((sum, item) => sum + Number(item.amount), 0);
   const difference = Number(receiptTotal) - itemTotal;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
 
   function updateItem(id: number, changes: Partial<Omit<ItemDraft, "id">>) {
     setItems((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
@@ -125,15 +119,7 @@ export function ReceiptSplitModal({ receipt, categories, onSaved, onClose }: Rec
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="receipt-split-title"
-      className="m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 text-ink shadow-overlay backdrop:bg-ink/30 sm:p-6"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!saving.current) onClose();
-      }}
-    >
+    <AppDialog labelledBy="receipt-split-title" onClose={onClose} busy={submitting} className="max-w-3xl">
       <h2 id="receipt-split-title" className="text-xl font-bold">Pisah struk per item</h2>
       <p className="mt-1 text-sm wrap-anywhere text-body">
         {receipt.merchant_name && <strong>{receipt.merchant_name} · </strong>}
@@ -252,6 +238,6 @@ export function ReceiptSplitModal({ receipt, categories, onSaved, onClose }: Rec
           </button>
         </div>
       </form>
-    </dialog>
+    </AppDialog>
   );
 }

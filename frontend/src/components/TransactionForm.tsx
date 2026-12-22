@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { computeWeekOfMonth, extractDateInputFromISO, formatIDR, todayDateInput } from "@/lib/format";
 import {
   TRANSACTION_TYPES,
@@ -200,8 +201,7 @@ export function TransactionForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-3 sm:p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="transaction-form-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-card border border-hairline-strong bg-canvas p-4 shadow-overlay sm:p-6">
+    <AppDialog labelledBy="transaction-form-title" onClose={onCancel} busy={submitting} className="max-w-lg">
         <div className="flex items-center justify-between">
           <h2 id="transaction-form-title" className="text-xl font-bold text-ink">
             {isEditing ? "Ubah transaksi" : "Tambah transaksi"}
@@ -210,6 +210,7 @@ export function TransactionForm({
             type="button"
             onClick={onCancel}
             aria-label="Tutup form transaksi"
+            disabled={submitting}
             className={`inline-flex size-11 shrink-0 items-center justify-center rounded-ctrl text-muted hover:bg-canvas-soft ${focusRing}`}
           >
             <svg
@@ -484,7 +485,6 @@ export function TransactionForm({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AppDialog>
   );
 }

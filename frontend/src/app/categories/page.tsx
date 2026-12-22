@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AppDialog } from "@/components/AppDialog";
 import { AppShell } from "@/components/AppShell";
+import { LoadError } from "@/components/LoadError";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -52,6 +54,8 @@ export default function CategoriesPage() {
   const { user } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -65,6 +69,7 @@ export default function CategoriesPage() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deletingCat, setDeletingCat] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -76,12 +81,6 @@ export default function CategoriesPage() {
   const selected = new Set(selectedIds);
   const selectedCategories = editableCategories.filter((category) => selected.has(category.id));
 
-  const loadCategories = useCallback(async () => {
-    if (!user) return;
-    const data = await apiFetch<CategoriesResponse>("/api/v1/categories");
-    setCategories(data.categories ?? []);
-  }, [user]);
-
   useEffect(() => {
     let active = true;
 
@@ -89,14 +88,14 @@ export default function CategoriesPage() {
       if (!user) return;
       try {
         setLoading(true);
-        setError(null);
+        setLoadError(null);
         const data = await apiFetch<CategoriesResponse>("/api/v1/categories");
         if (active) {
           setCategories(data.categories ?? []);
         }
       } catch (err) {
         if (active) {
-          setError(
+          setLoadError(
             err instanceof Error ? err.message : "Gagal memuat kategori."
           );
         }
@@ -111,7 +110,7 @@ export default function CategoriesPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, retryCount]);
 
   function openCreate(defaultType: TransactionType = "EXPENSE") {
     setEditing(null);
@@ -188,7 +187,7 @@ export default function CategoriesPage() {
       }
       setFormOpen(false);
       setEditing(null);
-      await loadCategories();
+      setRetryCount((count) => count + 1);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Gagal menyimpan kategori."
@@ -202,15 +201,15 @@ export default function CategoriesPage() {
     if (!deletingCat || !deletingCat.is_default) return;
     try {
       setDeleting(true);
-      setError(null);
+      setDeleteError(null);
       await apiFetch(`/api/v1/categories/${deletingCat.id}`, {
         method: "DELETE",
       });
       setSelectedIds((ids) => ids.filter((id) => id !== deletingCat.id));
       setDeletingCat(null);
-      await loadCategories();
+      setRetryCount((count) => count + 1);
     } catch (err) {
-      setError(
+      setDeleteError(
         err instanceof Error ? err.message : "Gagal menghapus kategori."
       );
     } finally {
@@ -283,7 +282,7 @@ export default function CategoriesPage() {
           </div>
 
           {bulkNotice && <p role="status" className="text-sm text-body">{bulkNotice}</p>}
-          {editableCategories.length > 0 && (
+          {!loading && !loadError && editableCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline-strong bg-canvas px-3 py-2">
               <label className="flex items-center gap-2 text-sm text-body">
                 <input
@@ -325,6 +324,15 @@ export default function CategoriesPage() {
             <div role="status" className="rounded-2xl border border-hairline-strong bg-canvas p-8 text-center text-sm text-muted">
               Memuat kategori...
             </div>
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={() => setRetryCount((count) => count + 1)} />
+          ) : categories.length === 0 ? (
+            <div className="rounded-card border border-hairline-strong bg-canvas-soft p-6 text-center">
+              <p className="text-sm text-body">Belum ada kategori. Tambahkan kategori untuk mulai mengelompokkan transaksi.</p>
+              <button type="button" className={`mt-3 ${bulkPrimary}`} onClick={() => openCreate()}>
+                Tambah kategori
+              </button>
+            </div>
           ) : (
             <div className="space-y-4">
               {TRANSACTION_TYPES.map((t) => {
@@ -349,7 +357,7 @@ export default function CategoriesPage() {
                       <button
                         type="button"
                         onClick={() => openCreate(t.value)}
-                        className={`text-xs font-semibold text-primary hover:underline ${focusRing}`}
+                        className={`min-h-11 rounded-ctrl px-2 text-xs font-semibold text-primary hover:underline ${focusRing}`}
                       >
                         + Tambah di {t.label}
                       </button>
@@ -450,7 +458,10 @@ export default function CategoriesPage() {
                                   <button
                                     type="button"
                                     disabled={!isUnlocked}
-                                    onClick={() => setDeletingCat(cat)}
+                                    onClick={() => {
+                                      setDeleteError(null);
+                                      setDeletingCat(cat);
+                                    }}
                                     title={
                                       isUnlocked
                                         ? "Hapus kategori"
@@ -498,15 +509,15 @@ export default function CategoriesPage() {
         )}
 
         {formOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4">
-            <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-card border border-hairline-strong bg-canvas p-6 shadow-overlay">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-ink">
+          <AppDialog labelledBy="category-form-title" onClose={() => setFormOpen(false)} busy={submitting} className="max-w-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="category-form-title" className="text-lg font-bold text-ink">
                   {editing ? "Edit Kategori" : "Tambah Kategori"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
+                  disabled={submitting}
                   className={bulkSecondary}
                 >
                   Tutup
@@ -615,17 +626,15 @@ export default function CategoriesPage() {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
+          </AppDialog>
         )}
 
         {deletingCat && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4">
-            <div className="w-full max-w-sm rounded-card border border-hairline-strong bg-canvas p-6 shadow-overlay">
-              <h2 className="text-base font-bold text-ink">
+          <AppDialog labelledBy="delete-category-title" onClose={() => setDeletingCat(null)} busy={deleting} className="max-w-sm">
+              <h2 id="delete-category-title" className="text-base font-bold text-ink">
                 Hapus Kategori?
               </h2>
-              <p className="mt-2 text-sm text-body">
+              <p className="mt-2 text-sm wrap-anywhere text-body">
                 Kategori{" "}
                 <span className="font-semibold text-ink">
                   {deletingCat.name}
@@ -633,7 +642,8 @@ export default function CategoriesPage() {
                 akan dihapus. Transaksi lama yang sudah memakai nama kategori ini
                 tetap tersimpan.
               </p>
-              <div className="mt-5 flex justify-end gap-2">
+              {deleteError && <p role="alert" className="mt-3 text-sm wrap-anywhere text-danger">{deleteError}</p>}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setDeletingCat(null)}
@@ -651,8 +661,7 @@ export default function CategoriesPage() {
                   {deleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>
               </div>
-            </div>
-          </div>
+          </AppDialog>
         )}
       </AppShell>
     </ProtectedRoute>

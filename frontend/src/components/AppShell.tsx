@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { BrandMark } from "@/components/BrandMark";
 import { ToastProvider } from "@/components/Toast";
@@ -207,13 +207,28 @@ function SidebarRow({
 
 function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape") return;
+        event.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+      }}
+    >
       <button
+        ref={buttonRef}
         type="button"
         aria-label="Menu navigasi"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
         className="flex h-11 w-11 items-center justify-center rounded-ctrl text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
@@ -230,9 +245,9 @@ function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void 
         </svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-card border border-hairline-strong bg-canvas p-2 shadow-overlay">
+        <div id={menuId} className="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1.5rem)] rounded-card border border-hairline-strong bg-canvas p-2 shadow-overlay">
           {email && (
-            <p className="px-3 py-2 text-xs text-muted">{email}</p>
+            <p className="px-3 py-2 text-xs wrap-anywhere text-muted">{email}</p>
           )}
           <Link
             href="/categories"
@@ -263,12 +278,28 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  const drawerToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!drawerOpen) return;
     function onKeyDown(event: KeyboardEvent) {
+      if (!window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) return;
       if (event.key === "Escape") {
+        event.preventDefault();
         setDrawerOpen(false);
+        drawerToggleRef.current?.focus();
+      } else if (event.key === "Tab") {
+        const drawer = drawerRef.current;
+        const items = drawer?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)");
+        const visible = items ? Array.from(items).filter((item) => item.getClientRects().length) : [];
+        const first = visible[0];
+        const last = visible[visible.length - 1];
+        if (first && last && (!drawer?.contains(document.activeElement) ||
+            document.activeElement === (event.shiftKey ? first : last))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
       }
     }
     document.addEventListener("keydown", onKeyDown);
@@ -283,12 +314,19 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
   return (
     <ToastProvider>
       <div className="flex min-h-screen bg-canvas-soft">
+        <a href="#app-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[61] focus:rounded-ctrl focus:bg-canvas focus:px-4 focus:py-3 focus:text-primary focus:outline-2 focus:outline-offset-2 focus:outline-primary">
+          Lewati ke konten utama
+        </a>
         {/* Scrim overlay tablet: hanya 768-1023px, hilang via lg:hidden */}
         {drawerOpen && (
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Tutup menu"
-            onClick={() => setDrawerOpen(false)}
+            onClick={() => {
+              setDrawerOpen(false);
+              drawerToggleRef.current?.focus();
+            }}
             className="fixed inset-0 z-40 hidden bg-ink/30 md:block lg:hidden"
           />
         )}
@@ -297,6 +335,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
             hilang < 768px (fixed: konten tablet tak bergeser, desktop bergeser
             lewat padding konten). Transisi lebar hanya di bawah lg. */}
         <aside
+          ref={drawerRef}
           id="app-sidebar"
           className={`fixed inset-y-0 left-0 z-50 hidden flex-col border-r border-hairline bg-canvas transition-[width] duration-150 motion-reduce:transition-none md:flex lg:transition-none lg:shadow-none ${
             drawerOpen ? "w-60 shadow-overlay" : "w-16"
@@ -314,6 +353,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
             }`}
           >
             <button
+              ref={drawerToggleRef}
               type="button"
               aria-label={drawerOpen ? "Tutup menu" : "Buka menu"}
               aria-expanded={drawerOpen}
@@ -369,7 +409,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
               )}
             </button>
           </div>
-          <nav className="flex flex-1 flex-col gap-1 px-2 py-2">
+          <nav aria-label="Navigasi samping" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-2 py-2">
             {NAV_LINKS.map((item) => (
               <SidebarRow
                 key={item.href}
@@ -427,7 +467,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
             <MobileMenu email={user?.email ?? undefined} onLogout={handleLogout} />
           </header>
 
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-8 lg:px-8">
+          <main id="app-main" tabIndex={-1} className="mx-auto w-full max-w-[1200px] flex-1 scroll-mt-16 px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:scroll-mt-0 md:pb-8 lg:px-8">
             {children}
           </main>
         </div>

@@ -98,13 +98,12 @@ export function ExpenseDonutChart({
   onChangeYear,
   onChangeMonthNumber,
 }: ExpenseDonutChartProps) {
-  const monthName =
-    MONTH_OPTIONS.find((m) => m.value === selectedMonthNumber)?.label ??
-    donut.month;
-  const periodLabel = `${monthName} ${selectedYear}`;
+  const [dataYear, dataMonth] = donut.month.split("-");
+  const monthName = MONTH_OPTIONS.find((m) => m.value === Number(dataMonth))?.label;
+  const periodLabel = monthName ? `${monthName} ${dataYear}` : donut.month;
 
   return (
-    <section className="rounded-card border border-hairline-strong bg-canvas p-5">
+    <section className="min-w-0 rounded-card border border-hairline-strong bg-canvas p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-full flex-1 basis-56">
           <p className="text-xs font-bold tracking-wider text-muted uppercase">
@@ -194,18 +193,18 @@ export function ExpenseDonutChart({
             {donut.items.map((slice, index) => (
               <li
                 key={slice.category}
-                className="flex items-center justify-between gap-2 rounded-card bg-canvas-soft px-3 py-2"
+                 className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-card bg-canvas-soft px-3 py-2"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: sliceColor(slice, index) }}
                   />
-                  <span className="truncate font-medium text-body">
+                   <span className="font-medium wrap-anywhere text-body">
                     {slice.category}
                   </span>
                 </span>
-                <span className="shrink-0 text-right font-bold tabular-nums text-ink">
+                 <span className="min-w-0 text-right font-bold wrap-anywhere tabular-nums text-ink">
                   {persen(slice.percentage / 100)}{" "}
                   <span className="font-normal text-muted">
                     ({rupiah(slice.amount)})

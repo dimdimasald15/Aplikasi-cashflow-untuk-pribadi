@@ -20,7 +20,11 @@ Individu urban dengan frekuensi belanja tinggi yang membutuhkan visibilitas cash
         *   `is_default == true` (**On / Aktif**): kategori dapat di-CRUD (diedit nama/warna/tipenya maupun dihapus; perubahan nama/tipe otomatis tersinkron ke tabel `transactions` dalam satu transaksi SQL).
         *   `is_default == false` (**Off / Terkunci**): kategori dalam mode terkunci (*locked*) sehingga tombol edit dan hapus dinonaktifkan di frontend serta ditolak (`403 Forbidden`) oleh validasi backend.
         *   Setiap item kategori di UI memiliki tombol **Toggle On/Off `is_default`** yang memanggil `PATCH /api/v1/categories/:id/toggle-default`.
+        *   UI mendukung tambah kategori massal dan hapus kategori terpilih melalui endpoint kategori per item yang sudah ada. Tambah massal bersifat parsial: baris yang berhasil langsung tersimpan, baris gagal tertinggal di dialog untuk diperbaiki. Hapus massal meminta konfirmasi berisi nama kategori dan menampilkan kegagalan per kategori tanpa menyembunyikan yang sudah terhapus.
 *   **Transaction Manager**: CRUD transaksi (termasuk hapus massal `POST /api/v1/transactions/bulk-delete` dalam satu transaksi SQL) dengan validasi tipe transaksi (`INCOME`, `EXPENSE`, `INVESTMENT`, `DEBT_IN`, `DEBT_OUT`), kategori, format tanggal (`transaction_date`), nominal positif (`BIGINT` Rupiah), serta field `week` (`1–5`) yang otomatis dihitung saat create/import (`Math.ceil(dayOfMonth / 7)`) dan dapat diedit manual saat update, tersimpan di PostgreSQL.
+    *   Transaksi yang menunjuk nota yang sama ditampilkan sebagai satu grup per nota: satu checkbox, satu pintu preview nota, dan rincian item terbuka secara default. Pemilihan grup memilih seluruh transaksi di dalamnya.
+    *   Unduhan nota selalu dihitung per nota berbeda, bukan per transaksi. Satu nota yang dipakai 8 transaksi menghasilkan satu berkas dalam ZIP.
+    *   Daftar transaksi saat ini dimuat sebagai kumpulan terfilter lalu dipaginasi di frontend per grup nota; grup tidak dipotong oleh batas halaman.
 *   **Budget Manager (`budgets`)**: Pencatatan batas anggaran bulanan per kategori (`GET /api/v1/budgets`, `PUT /api/v1/budgets`, `DELETE /api/v1/budgets/{id}`) dengan perhitungan realisasi pengeluaran otomatis melalui SQL `SUM` & `GROUP BY`.
 *   **Import & Export CSV Transaksi**:
     *   Format header kolom CSV persis: `Timestamp,Month,Week,Category Cashflow,Nominal,Notes`.
@@ -49,10 +53,18 @@ Individu urban dengan frekuensi belanja tinggi yang membutuhkan visibilitas cash
     *   Menerima upload gambar struk (`multipart/form-data` field `receipt`, format `JPG/JPEG`, `PNG`, `WebP`, batas `2 MB`) dengan kompresi `<canvas>` di frontend dan validasi *magic-bytes* di backend Go.
     *   Memanggil **Gemini Flash Vision API** (`GEMINI_API_KEY`) dengan konteks kategori user dari PostgreSQL untuk mengekstrak `merchant_name`, `nominal`, `timestamp`, `suggested_category_id`, `suggested_type`, `notes`, dan `raw_items`.
     *   Gambar nota (`BYTEA`) beserta detail terstrukturnya (`merchant_name`, `ocr_nominal`, `ocr_timestamp`, `ocr_items` `JSONB`, `ocr_notes`) disimpan di tabel `receipts` PostgreSQL (mengembalikan `receipt_id` dan `receipt_url` `/api/v1/receipts/{id}`).
-    *   Di frontend (`TransactionForm.tsx`), daftar item hasil OCR otomatis diformat ke input `"Catatan (Opsional)"` (`[Nama Merchant] - Item 1 (Rp XX.XXX), Item 2 (Rp XX.XXX)`) dan tetap bisa diedit manual sebelum disimpan.
+    *   Harga awal tiap `raw_items` adalah subtotal satu baris untuk seluruh kuantitas setelah diskon khusus barang bila tertera, bukan harga satuan dan bukan hasil membagi diskon/pajak tingkat struk.
+    *   **Pisah Struk Per Item (`POST /api/v1/transactions/receipt-split`)**:
+        *   Setelah scan berhasil, pengguna meninjau hasil pada layar **Pisah struk per item**. Nama item, nominal akhir, dan kategori tiap item dapat dikoreksi; item dapat ditambah/dihapus, dan kategori yang sama dapat diterapkan ke beberapa item terpilih sekaligus.
+        *   Kategori pada alur pisah saat ini adalah kategori milik user bertipe `EXPENSE`. Nama item disimpan sebagai catatan transaksi.
+        *   Layar menampilkan total sesuai struk, total item, dan selisih. Penyimpanan hanya dilakukan bila total item sama dengan total struk; diskon/pajak/item terlewat harus diselesaikan pengguna secara eksplisit pada nominal baris atau baris tambahan.
+        *   Backend memvalidasi kepemilikan nota, kategori Expense, tanggal, nominal Rupiah bulat positif, dan kesamaan total, lalu menyimpan semua item secara atomik dalam satu transaksi SQL. Satu nota hanya boleh dipisah satu kali; percobaan kedua yang terdeteksi ditolak sebagai konflik.
+        *   Semua transaksi hasil pisah menaut ke foto nota yang sama melalui `receipt_id`/`source_image_url`, sehingga realisasi anggaran mengikuti kategori masing-masing item.
     *   **Preview & Bulk Download Nota di Halaman `/transactions`**:
-        *   Modal preview (`ReceiptPreviewModal.tsx`) menyediakan toolbar aksi praktis: **Zoom In / Zoom Out**, **Reset**, **Rotate 90°**, **Buka di Tab Baru**, dan **Download Nota**.
-        *   Mendukung **Bulk Download Nota** (`POST /api/v1/receipts/bulk-download`) dalam format arsip `.zip`.
+        *   Daftar transaksi mengelompokkan transaksi berdasarkan nota yang sama. Kepala grup menampilkan nama merchant bila tersedia, jumlah transaksi, total grup bertanda, satu checkbox, dan satu tombol preview nota.
+        *   Modal preview (`ReceiptPreviewModal.tsx`) berjudul **“Pratinjau nota — {merchant}”** bila merchant terbaca, baris waktu hanya menampilkan tanggal dan jam nota, dan bagian **Catatan** mencantumkan seluruh item pada nota tersebut dalam format `{item} — {kategori} — {harga}`. Toolbar yang tersedia: Perbesar, Perkecil, Atur ulang, Putar 90°, Buka di tab baru, dan Unduh nota.
+        *   Daftar item preview dapat dimuat berdasarkan `receipt_id` agar item yang tersembunyi oleh filter daftar tetap tampil. Bila daftar lengkap gagal dimuat, preview tetap menunjukkan item yang sudah tersedia dengan status yang jelas.
+        *   Mendukung **Bulk Download Nota** (`POST /api/v1/receipts/bulk-download`) dalam format arsip `.zip`, dengan satu berkas per nota berbeda walaupun banyak transaksi menunjuk nota itu.
 
 ## 4. Relasi Fitur
 Auth Module (Firebase Auth) —mengautentikasi→ User Entity  
@@ -62,13 +74,14 @@ Transaction Manager —menyimpan/membaca & Import/Export CSV→ PostgreSQL (`tra
 Budget Manager —mengatur batas & menghitung realisasi→ PostgreSQL (`budgets` + `transactions`)  
 SPK Barang Tersier —menganalisis→ Transaction & User Entities → Rekomendasi `BELI` / `HOLD DULU`  
 Dashboard Visual —mengagregasi (SQL `SUM`/`GROUP BY`/`DATE_TRUNC`)→ Transaction, Category, & User Entities  
-OCR/AI Service —menormalisasi gambar struk & simpan arsip `JSONB`/`BYTEA`→ `receipts` & Draft Transaction  
+OCR/AI Service —menormalisasi gambar struk & simpan arsip `JSONB`/`BYTEA`→ `receipts` & Draft Transaction <br>
+Receipt Split —memvalidasi total & menyimpan atomik→ banyak `transactions` Expense yang menaut ke satu `receipts` <br>
 
 ## 5. Data Model (Skema Relasional PostgreSQL)
 *   **`users`** (`uid` PK, `email`, `initial_balance` `BIGINT`, `categories_seeded` `BOOLEAN`, `created_at`)
 *   **`categories`** (`id` PK, `user_id` [index], `name`, `type`, `color_code`, `is_default`, `created_at`)
 *   **`receipts`** (`id` PK, `user_id` [index], `filename`, `mime_type`, `size_bytes`, `image_data` `BYTEA`, `merchant_name`, `ocr_nominal` `BIGINT`, `ocr_timestamp`, `ocr_items` `JSONB`, `ocr_notes`, `created_at`)
-*   **`transactions`** (`id` PK, `user_id` [index], `type`, `amount` `BIGINT`, `category`, `transaction_date` `DATE` [index], `week` `1..5`, `notes`, `source_image_url`, `ocr_confidence_score`, `receipt_id` FK→`receipts.id`, `created_at`)
+*   **`transactions`** (`id` PK, `user_id` [index], `type`, `amount` `BIGINT`, `category`, `transaction_date` `DATE` [index], `week` `1..5`, `notes`, `source_image_url`, `ocr_confidence_score`, `receipt_id` FK→`receipts.id` [index parsial], `created_at`); hasil pisah struk menaut banyak transaksi ke satu `receipt_id`, dan respons daftar menyertakan `receipt_merchant_name`/`receipt_timestamp` turunan dari `receipts`.
 *   **`budgets`** (`id` PK, `user_id` [index], `category`, `month` `YYYY-MM`, `amount` `BIGINT`, `created_at`, `updated_at`)
 
 ## 6. Infrastruktur & Integrasi
@@ -77,7 +90,7 @@ OCR/AI Service —menormalisasi gambar struk & simpan arsip `JSONB`/`BYTEA`→ `
 *   **Database Utama**: PostgreSQL (Neon) melalui `github.com/jackc/pgx/v5/pgxpool` & `DATABASE_URL` dengan auto-migration `schema.sql` saat startup.
 *   **Autentikasi**: Firebase Authentication (verifikasi Firebase ID Token melalui Firebase Admin SDK).
 *   **Integrasi AI Multimodal**: Gemini Flash Vision API (`GEMINI_API_KEY`) untuk ekstraksi OCR struk terstruktur & klasifikasi kategori.
-*   **Deployment & Runtime Produksi**: Vercel (Frontend) & container Docker `backend/Dockerfile` untuk Google Cloud Run / Railway (Backend Go).
+*   **Deployment & Runtime Produksi**: Vercel (Frontend) & Render dengan container Docker `backend/Dockerfile` (Backend Go). Detail platform, env, dan checklist mengikuti `docs/deployment.md` dan `CONTEXT.md`.
 
 ## 7. List Tugas
 1.  Setup proyek Next.js, konfigurasi Tailwind, kerangka backend Go, dan inisialisasi Firebase Auth SDK.
@@ -89,3 +102,4 @@ OCR/AI Service —menormalisasi gambar struk & simpan arsip `JSONB`/`BYTEA`→ `
 7.  Implementasi Fitur OCR Scan Struk Belanja (`POST /api/v1/ocr/receipt` dengan Gemini Flash Vision API + arsip nota & bulk download ZIP).
 8.  Persiapan Deployment & Produksi (`FIREBASE_CREDENTIALS_JSON`, multi-origin CORS, `/health`, `backend/Dockerfile`, `docs/deployment.md`).
 9.  Migrasi Database Utama dari Cloud Firestore ke PostgreSQL (Neon) dengan `pgx/v5/pgxpool`, skema relasional (`users`, `categories`, `transactions`, `budgets`, `receipts`), query analitik SQL teroptimasi, auto-fill item OCR ke kolom Catatan, serta toolbar Zoom/Rotate/Open pada Preview Nota.
+10. Pisah struk OCR per item dengan kategori per item dan penyimpanan atomik, pengelompokan transaksi per nota di daftar, preview nota berisi merchant/timestamp/seluruh item, serta dedupe unduhan per nota berbeda.
