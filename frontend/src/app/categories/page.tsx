@@ -256,7 +256,7 @@ export default function CategoriesPage() {
   return (
     <ProtectedRoute>
       <AppShell>
-        <div className="space-y-6">
+        <div className="@container space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-[28px] font-bold leading-tight text-ink">
@@ -368,14 +368,14 @@ export default function CategoriesPage() {
                         Belum ada kategori untuk tipe ini.
                       </p>
                     ) : (
-                      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="mt-4 grid min-w-0 gap-2.5 @2xl:grid-cols-2 @5xl:grid-cols-3">
                         {items.map((cat) => {
                           const isUnlocked = cat.is_default;
                           const isToggling = togglingId === cat.id;
                           return (
                             <div
                               key={cat.id}
-                              className={`flex items-center justify-between gap-3 rounded-xl border border-hairline-strong px-3.5 py-2.5 transition-colors ${
+                              className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3 rounded-xl border border-hairline-strong px-3.5 py-2.5 transition-colors sm:flex-nowrap ${
                                 isUnlocked
                                   ? "bg-canvas"
                                   : "bg-canvas-soft"
@@ -396,7 +396,7 @@ export default function CategoriesPage() {
                                     className="h-3 w-3 shrink-0 rounded-full"
                                     style={{ backgroundColor: cat.color_code }}
                                   />
-                                  <span className="truncate text-sm font-medium text-ink">
+                                  <span className="min-w-0 truncate text-sm font-medium text-ink">
                                     {cat.name}
                                   </span>
                                 </div>
@@ -413,7 +413,7 @@ export default function CategoriesPage() {
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-2">
+                              <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
                                 <button
                                   type="button"
                                   role="switch"
