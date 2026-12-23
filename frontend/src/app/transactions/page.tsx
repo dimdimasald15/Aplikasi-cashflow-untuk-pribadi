@@ -14,7 +14,7 @@ import { TransactionForm } from "@/components/TransactionForm";
 import { ReceiptSplitModal } from "@/components/ReceiptSplitModal";
 import { useAuth } from "@/context/AuthContext";
 import { apiDownload, apiFetch } from "@/lib/api";
-import { formatIDR, rupiah } from "@/lib/format";
+import { rupiah } from "@/lib/format";
 import { extractBackendReceiptPath } from "@/lib/receipt";
 import {
   TransactionList,
@@ -756,8 +756,8 @@ function TransactionsContent() {
               </h2>
               <p className="mt-2 text-sm wrap-anywhere text-body">
                 Transaksi{" "}
-                <span className="font-semibold text-slate-900">
-                  {deletingTx.category} ({formatIDR(deletingTx.amount)})
+                <span className="font-semibold text-ink">
+                  {deletingTx.category} ({rupiah(deletingTx.amount)})
                 </span>{" "}
                 pada {formatTransactionDate(deletingTx.date)} akan dihapus permanen.
               </p>
@@ -790,7 +790,7 @@ function TransactionsContent() {
               </h2>
               <p className="mt-2 text-sm text-body">
                 Sebanyak{" "}
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-ink">
                   {activeSelectedIds.length} transaksi
                 </span>{" "}
                 yang Anda pilih akan dihapus permanen sekaligus. Tindakan ini

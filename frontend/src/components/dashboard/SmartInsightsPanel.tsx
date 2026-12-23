@@ -1,6 +1,6 @@
 "use client";
 
-import { formatIDR, persen } from "@/lib/format";
+import { persen, rupiah } from "@/lib/format";
 import type { SmartInsights } from "@/types/transaction";
 
 interface SmartInsightsPanelProps {
@@ -32,119 +32,120 @@ function formatPeriode(ym: string): string {
 export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
   const hasTopCategory = Boolean(insights.top_expense_category);
 
-  let deltaBadgeClass = "bg-slate-100 text-slate-700";
+  let deltaBadgeClass = "bg-canvas-soft text-ink border border-hairline-strong";
   let deltaText = "Stabil (0%) vs bulan lalu";
   if (insights.expense_change_direction === "UP") {
-    deltaBadgeClass = "bg-rose-50 text-rose-700 border border-rose-200";
+    deltaBadgeClass = "bg-canvas-soft text-ink border border-hairline-strong";
     deltaText = `Naik ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "DOWN") {
-    deltaBadgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+    deltaBadgeClass = "bg-mint-50 text-forest";
     deltaText = `Turun ${persen(insights.expense_change_percentage / 100)} vs ${formatPeriode(insights.previous_month)}`;
   } else if (insights.expense_change_direction === "NO_PREVIOUS") {
-    deltaBadgeClass = "bg-amber-50 text-amber-700 border border-amber-200";
+    deltaBadgeClass = "bg-canvas-soft text-ink border border-hairline-strong";
     deltaText = `Belum ada pengeluaran di ${formatPeriode(insights.previous_month)}`;
   }
 
-  let ratioClass = "text-slate-900";
   let ratioNote = "Belum ada pemasukan di bulan terpilih.";
+  let ratioStatusClass = "bg-canvas-soft text-ink border border-hairline-strong";
   if (insights.has_income) {
     if (insights.savings_investment_ratio >= 20) {
-      ratioClass = "text-emerald-700";
+      ratioStatusClass = "bg-mint-50 text-forest";
       ratioNote = "Sehat (>= 20% dari pemasukan tersisa untuk tabungan/investasi).";
     } else if (insights.savings_investment_ratio >= 0) {
-      ratioClass = "text-amber-700";
+      ratioStatusClass = "bg-canvas-soft text-ink border border-hairline-strong";
       ratioNote = "Positif, pertimbangkan optimasi agar >= 20%.";
     } else {
-      ratioClass = "text-rose-700";
+      ratioStatusClass = "bg-canvas-soft text-ink border border-hairline-strong";
       ratioNote = "Defisit: pengeluaran melebihi pemasukan bulan ini.";
     }
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Smart Insights ({insights.month})
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Kesimpulan otomatis berbasis data transaksi bulan berjalan.
-          </p>
-        </div>
-      </div>
+    <section aria-label="Insight bulan ini" className="rounded-card bg-lime-panel p-5 text-ink sm:p-6">
+      <p className="text-base font-bold text-forest">
+        → Insight bulan ini <span className="font-medium text-body">({insights.month})</span>
+      </p>
+      <p className="mt-0.5 text-sm text-body">
+        Kesimpulan otomatis berbasis data transaksi bulan berjalan.
+      </p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="min-w-0 rounded-card bg-canvas px-4 py-3">
+          <p className="text-xs font-medium text-muted">
             Pengeluaran Terbesar
           </p>
           {hasTopCategory ? (
             <>
-              <p className="mt-1.5 text-lg font-bold text-slate-900">
+              <p className="mt-1.5 text-lg font-bold wrap-anywhere text-ink">
                 {insights.top_expense_category}
               </p>
-              <p className="mt-1 text-xs font-medium text-slate-600">
-                {formatIDR(insights.top_expense_amount)} (
+              <p className="mt-1 text-xs font-medium text-body">
+                {rupiah(insights.top_expense_amount)} (
                 {persen(insights.top_expense_percentage / 100)} dari total
-                expense)
+                pengeluaran)
               </p>
             </>
           ) : (
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-muted">
               Belum ada pengeluaran di bulan ini.
             </p>
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="min-w-0 rounded-card bg-canvas px-4 py-3">
+          <p className="text-xs font-medium text-muted">
             Pengeluaran Bulan Ini
           </p>
-          <p className="mt-1.5 text-lg font-bold text-slate-900">
-            {formatIDR(insights.current_month_expense)}
+          <p className="mt-1.5 text-lg font-bold wrap-anywhere tabular-nums text-ink">
+            {rupiah(insights.current_month_expense)}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${deltaBadgeClass}`}
+              className={`inline-flex rounded-chip px-2 py-0.5 text-[11px] font-semibold ${deltaBadgeClass}`}
             >
               {deltaText}
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-[11px] text-muted">
             Bulan sebelumnya ({formatPeriode(insights.previous_month)}):{" "}
-            {formatIDR(insights.previous_month_expense)}
+            {rupiah(insights.previous_month_expense)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="min-w-0 rounded-card bg-primary-deep px-4 py-3 text-on-primary">
+          <p className="text-xs font-medium text-mint-100">
             Rasio Tabungan &amp; Surplus/Defisit
           </p>
-          <p className={`mt-1.5 text-lg font-bold ${ratioClass}`}>
+          <p className="mt-1.5 text-2xl leading-tight font-bold tabular-nums text-on-primary">
             {insights.has_income
               ? persen(insights.savings_investment_ratio / 100)
               : "N/A"}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-[11px] text-mint-100">
             Rumus: (Net Income − Total Expenses) / Net Income
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-700">
+          <p className="mt-2 text-xs font-medium text-on-primary">
             Surplus / Defisit:{" "}
-            <span
-              className={
-                insights.current_month_surplus_deficit < 0
-                  ? "text-rose-600"
-                  : "text-emerald-700"
-              }
-            >
-              {formatIDR(insights.current_month_surplus_deficit)}
+            <span className="font-bold tabular-nums text-on-primary">
+              {rupiah(insights.current_month_surplus_deficit)}
             </span>
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            Net Income: {formatIDR(insights.current_month_income)} • Total
-            Income: {formatIDR(insights.current_month_total_income)}
+          <p className="mt-0.5 text-[11px] text-mint-100">
+            Net Income: {rupiah(insights.current_month_income)} • Total
+            Income: {rupiah(insights.current_month_total_income)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">{ratioNote}</p>
+          <p className="mt-2">
+            <span className={`inline-flex rounded-chip px-2 py-0.5 text-[11px] font-semibold ${ratioStatusClass}`}>
+              {insights.has_income
+                ? insights.savings_investment_ratio >= 20
+                  ? "Sehat"
+                  : insights.savings_investment_ratio >= 0
+                    ? "Positif"
+                    : "Defisit"
+                : "Belum ada pemasukan"}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-mint-100">{ratioNote}</p>
         </div>
       </div>
     </section>

@@ -318,18 +318,18 @@ export default function DashboardPage() {
               {syncedProfile ? (
                 <dl className="mt-3 space-y-1.5 text-xs">
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">UID</dt>
-                    <dd className="truncate font-mono text-slate-800">
+                    <dt className="text-muted">UID</dt>
+                    <dd className="truncate font-mono text-ink">
                       {syncedProfile.uid}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">Email</dt>
+                    <dt className="text-muted">Email</dt>
                     <dd className="min-w-0 text-right wrap-anywhere text-ink">{syncedProfile.email}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">Terdaftar</dt>
-                    <dd className="text-slate-700">
+                    <dt className="text-muted">Terdaftar</dt>
+                    <dd className="text-body">
                       {new Date(syncedProfile.created_at).toLocaleString(
                         "id-ID"
                       )}
@@ -384,11 +384,11 @@ export default function DashboardPage() {
                       className="flex items-center justify-between text-xs"
                     >
                       <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${t.badgeClass}`}
+                        className={`inline-flex rounded-chip px-2 py-0.5 text-[11px] font-semibold ${t.badgeClass}`}
                       >
                         {t.label}
                       </span>
-                      <span className="font-medium text-slate-600">
+                      <span className="font-medium text-muted">
                         {count} kategori
                       </span>
                     </li>

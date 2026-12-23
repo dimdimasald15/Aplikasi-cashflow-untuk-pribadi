@@ -155,14 +155,14 @@ export function CsvImportExportBar({
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-              <p className="font-semibold text-slate-900">
+            <div className="mt-4 rounded-card border border-hairline-strong bg-canvas-soft p-3.5 text-xs text-body">
+              <p className="font-semibold text-ink">
                 Susunan Header Kolom CSV Wajib:
               </p>
-              <code className="mt-1 block overflow-x-auto rounded bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-800 border border-slate-200">
+              <code className="mt-1 block overflow-x-auto rounded-card border border-hairline-strong bg-canvas px-2.5 py-1.5 font-mono text-[11px] text-ink">
                 Timestamp,Month,Week,Category Cashflow,Nominal,Notes
               </code>
-              <p className="mt-2 text-slate-600">
+              <p className="mt-2 text-body">
                 Mendukung delimiter koma (<code>,</code>) maupun titik koma
                 Excel (<code>;</code>), serta berbagai format nominal (contoh:{" "}
                 <code>25000</code>, <code>Rp 25.000</code>,{" "}
@@ -196,7 +196,7 @@ export function CsvImportExportBar({
                       {result.created_categories.map((c) => (
                         <span
                           key={c.id}
-                          className="inline-flex rounded-full border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                          className="inline-flex rounded-chip bg-mint-50 px-2 py-0.5 text-[11px] font-medium text-forest"
                         >
                           {c.name}
                         </span>
@@ -210,7 +210,7 @@ export function CsvImportExportBar({
             <div className="mt-4">
               <label
                 htmlFor="csv-upload-input"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-body"
               >
                 Pilih File CSV
               </label>
