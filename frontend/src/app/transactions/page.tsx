@@ -48,7 +48,7 @@ interface CategoriesResponse {
 
 const summaryCard = "min-w-0 rounded-card border border-hairline-strong bg-canvas p-4";
 const summaryLabel = "flex items-center gap-2 text-xs font-medium text-muted";
-const summaryValue = "mt-1 min-w-0 text-lg font-bold [overflow-wrap:anywhere] tabular-nums text-ink @2xl:text-2xl";
+const summaryValue = "mt-1 min-w-0 text-xl font-bold [overflow-wrap:anywhere] tabular-nums text-ink";
 const maxBulkDeleteTransactions = 500;
 
 export default function TransactionsPage() {
@@ -374,7 +374,6 @@ function TransactionsContent() {
         <div inert={detailOpen} className="@container min-w-0 space-y-6">
           <header className="flex flex-col gap-4 @lg:flex-row @lg:items-start @lg:justify-between">
             <div>
-              <p className="text-xs font-bold tracking-wider text-muted uppercase">Transaksi</p>
               <h1 className="text-[28px] leading-tight font-bold text-ink">
                 Manajemen transaksi
               </h1>
@@ -475,7 +474,7 @@ function TransactionsContent() {
               </button>
             </div>
 
-          <section aria-label="Ringkasan transaksi" className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @6xl:grid-cols-5">
+          <section aria-label="Ringkasan transaksi" className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-5">
             <div className={`${summaryCard} col-span-2 @2xl:col-span-1`}>
               <p className={summaryLabel}>Saldo Transaksi</p>
               <p className={summaryValue}>{rupiah(summary.cashBalance)}</p>
@@ -498,21 +497,21 @@ function TransactionsContent() {
               </div>
             ))}
             <div className={`${summaryCard} col-span-2 space-y-2 @2xl:col-span-1`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <div>
                 <p className={summaryLabel}>
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-tx-debt-in" />
                   Hutang
                 </p>
-                <p className="ml-auto text-right text-sm font-medium wrap-anywhere tabular-nums text-ink">
+                <p className="mt-0.5 min-w-0 text-xl font-bold [overflow-wrap:anywhere] tabular-nums text-ink">
                   +{rupiah(summary.debtIn)}
                 </p>
               </div>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <div>
                 <p className={summaryLabel}>
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-tx-debt-out" />
                   Piutang
                 </p>
-                <p className="ml-auto text-right text-sm font-medium wrap-anywhere tabular-nums text-ink">
+                <p className="mt-0.5 min-w-0 text-xl font-bold [overflow-wrap:anywhere] tabular-nums text-ink">
                   −{rupiah(summary.debtOut)}
                 </p>
               </div>

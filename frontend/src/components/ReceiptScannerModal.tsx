@@ -261,10 +261,10 @@ export function ReceiptScannerModal({
           ) : (
             <div className="space-y-3">
               <div className="relative overflow-hidden rounded-card border border-hairline-strong bg-canvas-soft">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- Pratinjau lokal dari berkas pilihan pengguna (object URL). */}
                 <img
                   src={prepared.previewUrl}
-                  alt="Preview struk belanja"
+                  alt="Foto nota belanja yang dipilih"
                   className="mx-auto max-h-72 w-auto object-contain"
                 />
                 {scanning && (

@@ -107,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Tutup notifikasi"
                 onClick={() => dismiss(t.id)}
-                className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:size-6"
               >
                 ×
               </button>

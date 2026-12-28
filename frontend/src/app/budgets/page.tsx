@@ -252,24 +252,25 @@ function BudgetsContent() {
 
   return (
     <div className="@container space-y-6">
-      <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-center @4xl:justify-between">
-        <div>
+      <div className="flex w-full min-w-0 flex-col gap-3 @4xl:flex-row @4xl:items-center @4xl:justify-between">
+        <div className="min-w-0">
           <h1 className="text-[28px] font-bold tracking-tight text-ink">
             Anggaran Bulanan
           </h1>
           <p className="mt-1 text-sm text-body">
-            Tetapkan batas pengeluaran per kategori. Realisasi dihitung
-            otomatis dari transaksi Expense pada periode terpilih.
+            Tetapkan batas pengeluaran per kategori. Realisasi dihitung otomatis dari
+            transaksi Expense pada periode terpilih.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* period-switcher: panah lingkaran mengapit label periode */}
-          <div className="flex max-w-full items-center gap-2 rounded-full bg-mint-50 px-2 py-1.5">
+
+        <div className="flex w-full min-w-0 flex-col items-start gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center @4xl:shrink-0 @4xl:flex-nowrap">
+          {/* period-switcher: pertahankan lebar natural agar proporsional di 375px */}
+          <div className="flex max-w-full items-center gap-1.5 rounded-full bg-mint-50 px-2 py-1.5">
             <button
               type="button"
               aria-label="Bulan sebelumnya"
               onClick={() => setPicked(shiftMonth(period, -1))}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:size-11"
             >
               ‹
             </button>
@@ -282,22 +283,23 @@ function BudgetsContent() {
                   setPicked(e.target.value);
                 }
               }}
-              className="h-11 min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-2 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="h-10 min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-2.5 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-11"
             />
             <button
               type="button"
               aria-label="Bulan berikutnya"
               onClick={() => setPicked(shiftMonth(period, 1))}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-mint-50 text-sm text-primary transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:size-11"
             >
               ›
             </button>
           </div>
+
           <button
             type="button"
             onClick={openCreate}
             disabled={loading || Boolean(error) || expenseCategories.length === 0}
-            className="inline-flex min-h-11 items-center justify-center rounded-ctrl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary shadow-lift transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-ctrl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary shadow-lift transition-colors hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
           >
             + Tetapkan Anggaran
           </button>
@@ -361,7 +363,7 @@ function BudgetsContent() {
                         setDeleteError(null);
                         setDeletingBudget(budget);
                       }}
-                      className="flex h-11 items-center justify-center rounded-ctrl border border-danger px-3 text-xs font-bold text-danger transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                      className="flex h-8 items-center justify-center rounded-ctrl border border-danger px-3 text-xs font-bold text-danger transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       Hapus
                     </button>

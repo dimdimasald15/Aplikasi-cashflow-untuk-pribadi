@@ -249,10 +249,10 @@ export function ReceiptPreviewModal({
             <div role="alert" className="p-6 text-center text-sm text-danger">{error}</div>
           ) : imageUrl ? (
             <div className="flex min-h-[260px] items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- Nota privat dimuat sebagai blob dari API, bukan berkas statis. */}
               <img
                 src={imageUrl}
-                alt={merchant ? `Nota ${merchant}` : `Nota ${formatDateID(receiptDate)}`}
+                alt={`Foto nota ${merchant || "belanja"} tanggal ${formatDateID(receiptDate)}`}
                 style={{
                   transform: `scale(${zoom}) rotate(${rotation}deg)`,
                   transformOrigin: "center center",
