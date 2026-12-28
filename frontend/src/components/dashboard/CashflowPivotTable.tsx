@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { persen, rupiah } from "@/lib/format";
 import type { PivotTable, TransactionType } from "@/types/transaction";
 
@@ -250,14 +250,19 @@ function FragmentGroup({
   return (
     <>
       <tr
-        onClick={onToggle}
-        className="cursor-pointer border-b border-hairline bg-mint-50 font-bold text-forest transition-colors hover:bg-mint-100"
+        className="border-b border-hairline bg-mint-50 font-bold text-forest transition-colors hover:bg-mint-100"
       >
         <th
           scope="row"
           className="sticky left-0 z-10 border-r border-hairline-strong bg-mint-50 px-3 py-2.5 text-left text-sm font-bold"
         >
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={`pivot-group-${group.type}`}
+            onClick={onToggle}
+            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctrl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
             <span className="inline-block w-3" aria-hidden="true">
               {isOpen ? "▾" : "▸"}
             </span>
@@ -269,7 +274,7 @@ function FragmentGroup({
             <span className="text-[11px] font-normal">
               ({group.categories.length})
             </span>
-          </div>
+          </button>
         </th>
         {group.monthly_totals.map((val, idx) => (
           <td
@@ -288,7 +293,9 @@ function FragmentGroup({
         </td>
       </tr>
 
-      {isOpen && isIncome && (
+      {isOpen && (
+        <Fragment key={`pivot-group-${group.type}`}>
+      {isIncome && (
         <tr className="border-b border-hairline bg-canvas">
           <th
             scope="row"
@@ -382,6 +389,8 @@ function FragmentGroup({
           yearValue={group.year_total}
           emphasize
         />
+      )}
+        </Fragment>
       )}
     </>
   );

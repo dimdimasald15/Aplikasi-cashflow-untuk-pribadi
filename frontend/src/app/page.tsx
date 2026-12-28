@@ -1,144 +1,84 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { BrandMark } from "@/components/BrandMark";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE_URL } from "@/lib/api";
-import { isFirebaseConfigured } from "@/lib/firebase";
 
-interface HealthResponse {
-  status: string;
-  service: string;
-  postgresql: string;
-  auth: string;
-  timestamp: string;
-}
+const greenFocus = "focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary";
+const canvasButton = `inline-flex min-h-11 items-center justify-center rounded-ctrl bg-canvas px-5 py-2.5 text-sm font-bold text-primary transition-colors duration-150 hover:bg-mint-50 motion-reduce:transition-none ${greenFocus}`;
+const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border border-on-primary px-5 py-2.5 text-sm font-bold text-on-primary transition-colors duration-150 hover:bg-forest motion-reduce:transition-none ${greenFocus}`;
+
+const features = [
+  {
+    title: "Lima tipe transaksi",
+    text: "Income, expense, investment, hutang, dan piutang tercatat terpisah dengan saldo kas yang jelas.",
+  },
+  {
+    title: "Anggaran bulanan",
+    text: "Tetapkan batas per kategori dan lihat realisasinya bertambah otomatis dari transaksi bulan berjalan.",
+  },
+  {
+    title: "Scan struk (OCR)",
+    text: "Unggah foto struk, pisahkan itemnya, lalu beri kategori berbeda pada belanja dari satu nota.",
+  },
+  {
+    title: "Dashboard analitik",
+    text: "Pantau tren tahunan, pivot lima tipe, serta pengeluaran terbesar melalui grafik dan insight sederhana.",
+  },
+];
 
 export default function Home() {
-  const { user, loading: authLoading } = useAuth();
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const firebaseReady = isFirebaseConfigured();
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function checkBackend() {
-      try {
-        setLoading(true);
-        setError(null);
-        const res = await fetch(`${API_BASE_URL}/api/v1/health`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data: HealthResponse = await res.json();
-        setHealth(data);
-      } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Gagal menghubungi backend Go"
-          );
-        }
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    checkBackend();
-    return () => controller.abort();
-  }, []);
+  const { user, loading } = useAuth();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-          Rilis Penuh — Cashflow, Budget, SPK & OCR
-        </span>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
-          Arus Tenang
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Catat dan pantau arus kas pribadi dengan autentikasi Firebase dan
-          backend Go.
-        </p>
+    <main className="@container flex flex-1 flex-col bg-canvas-soft text-body">
+      <section className="bg-linear-to-r from-forest to-primary px-5 py-10 text-on-primary sm:px-8 sm:py-16">
+        <div className="mx-auto w-full max-w-[1200px]">
+          <p className="flex items-center gap-2 text-xl font-medium text-lime-hero">
+            <BrandMark />
+            <span>Arus Tenang</span>
+          </p>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          {!authLoading && user ? (
-            <Link
-              href="/dashboard"
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-            >
-              Buka Dashboard
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-              >
-                Masuk
+          <h1 className="mt-8 max-w-3xl text-[40px] leading-[1.15] font-bold tracking-tight text-on-primary sm:text-[52px]">
+            Arus kas pribadi, tanpa panik.
+          </h1>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-on-primary">
+            Catat pemasukan dan pengeluaran, pantau anggaran bulanan, dan putuskan pembelian besar dengan lebih tenang.
+          </p>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            {!loading && user ? (
+              <Link href="/dashboard" className={canvasButton}>
+                Buka dashboard
               </Link>
-              <Link
-                href="/register"
-                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                Daftar Akun
-              </Link>
-            </>
-          )}
-        </div>
-
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Firebase Client SDK
-            </p>
-            <p className="mt-2 text-sm font-semibold text-slate-900">
-              {firebaseReady ? "Terkonfigurasi" : "Belum Dikonfigurasi"}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {firebaseReady
-                ? "Variabel NEXT_PUBLIC_FIREBASE_* terdeteksi."
-                : "Salin .env.example ke frontend/.env.local lalu isi kredensial Firebase."}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Backend Go API
-            </p>
-            {loading ? (
-              <p className="mt-2 text-sm font-medium text-slate-500">
-                Memeriksa {API_BASE_URL}/api/v1/health...
-              </p>
-            ) : error ? (
-              <>
-                <p className="mt-2 text-sm font-semibold text-red-600">
-                  Tidak Terhubung ({error})
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Jalankan server Go di {API_BASE_URL} untuk memverifikasi
-                  health check.
-                </p>
-              </>
             ) : (
               <>
-                <p className="mt-2 text-sm font-semibold text-emerald-600">
-                  {health?.status.toUpperCase()} ({health?.service})
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  PostgreSQL backend: {health?.postgresql}
-                </p>
+                <Link href="/login" className={canvasButton}>
+                  Masuk
+                </Link>
+                <Link href="/register" className={outlineButton}>
+                  Daftar
+                </Link>
               </>
             )}
           </div>
         </div>
-      </div>
+      </section>
+
+      <section aria-label="Fitur utama" className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-10 sm:px-8 sm:py-12">
+        <div className="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-4">
+          {features.map((feature) => (
+            <article key={feature.title} className="min-w-0 rounded-card border border-hairline-strong bg-canvas p-5">
+              <h2 className="text-xl leading-snug font-bold text-ink">{feature.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-body">{feature.text}</p>
+            </article>
+          ))}
+        </div>
+
+        <footer className="mt-10 border-t border-hairline pt-5 text-sm text-muted">
+          Arus Tenang
+        </footer>
+      </section>
     </main>
   );
 }

@@ -426,18 +426,14 @@ export default function CategoriesPage() {
                                   }
                                   disabled={isToggling}
                                   onClick={() => handleToggleDefault(cat)}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60 ${focusRing} ${
+                                  className={`relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60 sm:h-5 sm:w-9 ${focusRing} ${
                                     isUnlocked
                                       ? "bg-primary"
                                       : "bg-hairline-strong"
                                   }`}
                                 >
                                   <span
-                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas transition-transform motion-reduce:transition-none ${
-                                      isUnlocked
-                                        ? "translate-x-4"
-                                        : "translate-x-0"
-                                    }`}
+                                    className={`pointer-events-none inline-block h-5 w-9 shrink-0 rounded-full bg-canvas shadow-none transition-transform motion-reduce:transition-none sm:h-4 sm:w-4 ${isUnlocked ? "translate-x-4 sm:translate-x-4" : "-translate-x-4 sm:translate-x-0"}`}
                                   />
                                 </button>
 
@@ -451,7 +447,7 @@ export default function CategoriesPage() {
                                         ? "Ubah kategori"
                                         : lockedMessage
                                     }
-                                    className={`font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
+                                    className={`inline-flex min-h-11 items-center rounded-ctrl px-2 font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
                                   >
                                     Ubah
                                   </button>
@@ -467,7 +463,7 @@ export default function CategoriesPage() {
                                         ? "Hapus kategori"
                                         : lockedMessage
                                     }
-                                    className={`font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
+                                    className={`inline-flex min-h-11 items-center rounded-ctrl px-2 font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:text-faint disabled:no-underline ${focusRing}`}
                                   >
                                     Hapus
                                   </button>

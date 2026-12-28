@@ -275,29 +275,29 @@ export function TransactionForm({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <span className="block text-xs font-bold text-body">
+            <span id="tx-type-label" className="block text-xs font-bold text-body">
               Tipe transaksi {ocrChip("type", Boolean(ocrDraft?.suggested_type))}
             </span>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div role="radiogroup" aria-labelledby="tx-type-label" aria-label="Tipe transaksi" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {TRANSACTION_TYPES.map((t) => {
                 const selected = txType === t.value;
                 return (
-                  <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => handleTypeChange(t.value)}
-                    aria-pressed={selected}
-                    className={`min-h-11 rounded-ctrl border px-3 py-2 text-left text-xs font-bold ${focusRing} ${
-                      selected
-                        ? "border-primary bg-mint-50 text-forest"
-                        : "border-hairline-strong bg-canvas text-body hover:bg-canvas-soft"
-                    }`}
-                  >
-                    <div>{t.label}</div>
-                    <div className="mt-0.5 text-xs font-normal">
-                      {t.cashDirection === "+" ? "+ Saldo Kas" : "− Saldo Kas"}
-                    </div>
-                  </button>
+                  <label key={t.value} className="relative block cursor-pointer">
+                    <input
+                      type="radio"
+                      name="tx-type"
+                      value={t.value}
+                      checked={selected}
+                      onChange={() => handleTypeChange(t.value)}
+                      className="peer sr-only"
+                    />
+                    <span className={`flex min-h-11 flex-col justify-center rounded-ctrl border px-3 py-2 text-left text-xs font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${selected ? "border-primary bg-mint-50 text-forest" : "border-hairline-strong bg-canvas text-body hover:bg-canvas-soft"}`}>
+                      {t.label}
+                      <span className="mt-0.5 text-xs font-normal">
+                        {t.cashDirection === "+" ? "+ Saldo Kas" : "− Saldo Kas"}
+                      </span>
+                    </span>
+                  </label>
                 );
               })}
             </div>

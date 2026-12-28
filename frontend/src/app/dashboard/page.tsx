@@ -200,7 +200,7 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <h1 className="text-[28px] leading-[1.25] font-bold wrap-anywhere text-ink">
-                Selamat Datang{user?.email ? `, ${user.email}` : ""}
+                Halo{user?.displayName?.trim() ? `, ${user.displayName.trim()}` : ""}
               </h1>
               <p className="mt-1 text-base text-body">
                 Pantau tren cashflow tahunan, rincian pivot 5 klasifikasi,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractBackendReceiptPath } from "@/lib/receipt";
 import { apiDownload } from "@/lib/api";
-import { computeWeekOfMonth, rupiah } from "@/lib/format";
+import { computeWeekOfMonth, formatDateID, rupiah } from "@/lib/format";
 import { TRANSACTION_TYPE_MAP, type Transaction } from "@/types/transaction";
 import { dangerButton, focusRing, formatTransactionDate, outlineButton, primaryButton, typeDot } from "./TransactionList";
 
@@ -16,11 +16,12 @@ interface TransactionDetailPanelProps {
   onPreview: (transaction: Transaction) => void;
 }
 
-function ReceiptImage({ source, open, onRetry, onPreview }: {
+function ReceiptImage({ source, open, onRetry, onPreview, alt }: {
   source: string;
   open: boolean;
   onRetry: () => void;
   onPreview: () => void;
+  alt: string;
 }) {
   const apiPath = extractBackendReceiptPath(source);
   const [image, setImage] = useState(() => apiPath ? null : { url: source, filename: "nota-transaksi.jpg" });
@@ -64,7 +65,7 @@ function ReceiptImage({ source, open, onRetry, onPreview }: {
   return (
     <div className="space-y-3">
       {/* eslint-disable-next-line @next/next/no-img-element -- Nota privat ditampilkan dari object URL. */}
-      <img src={image.url} alt="Nota transaksi" onError={() => setFailed(true)} className="max-h-80 w-full rounded-card border border-hairline-strong bg-canvas-soft object-contain" />
+      <img src={image.url} alt={alt} onError={() => setFailed(true)} className="max-h-80 w-full rounded-card border border-hairline-strong bg-canvas-soft object-contain" />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={outlineButton} onClick={onPreview}>Perbesar</button>
         <a className={outlineButton} href={image.url} download={image.filename} target="_blank" rel="noopener noreferrer">Unduh nota</a>
@@ -73,17 +74,20 @@ function ReceiptImage({ source, open, onRetry, onPreview }: {
   );
 }
 
-function DetailReceipt({ source, open, onPreview }: {
+function DetailReceipt({ source, open, onPreview, merchant, date }: {
   source: string;
   open: boolean;
   onPreview: () => void;
+  merchant?: string;
+  date: string;
 }) {
+  const alt = `Foto nota ${merchant?.trim() || "belanja"} tanggal ${formatDateID(date)}`;
   const [attempt, setAttempt] = useState(0);
 
   return (
     <section aria-label="Nota transaksi" className="space-y-2">
       <h3 className="font-bold text-ink">Nota</h3>
-      <ReceiptImage key={attempt} source={source} open={open} onRetry={() => setAttempt((index) => index + 1)} onPreview={onPreview} />
+      <ReceiptImage key={attempt} source={source} open={open} alt={alt} onRetry={() => setAttempt((index) => index + 1)} onPreview={onPreview} />
     </section>
   );
 }
@@ -205,7 +209,7 @@ export function TransactionDetailPanel({
                     <dd className="wrap-anywhere whitespace-pre-wrap">{tx.notes || "Tidak ada catatan."}</dd>
                   </div>
                 </dl>
-                {receipt && <DetailReceipt key={snapshot.visit} source={receipt} open={open} onPreview={() => onPreview(tx)} />}
+                {receipt && <DetailReceipt key={snapshot.visit} source={receipt} open={open} merchant={tx.receipt_merchant_name} date={tx.date} onPreview={() => onPreview(tx)} />}
               </div>
 
               <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-hairline bg-canvas p-5 sm:flex-row sm:*:flex-1">
