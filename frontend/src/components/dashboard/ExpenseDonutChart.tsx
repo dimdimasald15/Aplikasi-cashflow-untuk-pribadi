@@ -122,7 +122,7 @@ export function ExpenseDonutChart({
             aria-label="Filter bulan donut pengeluaran"
             value={selectedMonthNumber}
             onChange={(e) => onChangeMonthNumber(Number(e.target.value))}
-            className="min-h-11 rounded-ctrl border border-hairline-strong bg-canvas px-3 text-sm font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-11 rounded-card border px-3 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {MONTH_OPTIONS.map((m) => (
               <option key={m.value} value={m.value}>
@@ -134,7 +134,7 @@ export function ExpenseDonutChart({
             aria-label="Filter tahun donut pengeluaran"
             value={selectedYear}
             onChange={(e) => onChangeYear(Number(e.target.value))}
-            className="min-h-11 rounded-ctrl border border-hairline-strong bg-canvas px-3 text-sm font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-11 rounded-card border px-3 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {availableYears.map((yr) => (
               <option key={yr} value={yr}>

@@ -24,7 +24,7 @@ interface ItemDraft {
 const maxItems = 500;
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const field = `mt-1 block min-h-11 w-full min-w-0 rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`;
-const outlineButton = `min-h-11 rounded-ctrl border border-hairline-strong px-3 py-2 text-sm font-bold text-primary hover:bg-canvas-soft disabled:opacity-50 ${focusRing}`;
+const outlineButton = `min-h-11 rounded-card border px-3 py-2 text-sm font-bold btn-outline ${focusRing}`;
 
 function draftAmount(amount: number) {
   return amount > 0 ? String(Math.round(amount)) : "";

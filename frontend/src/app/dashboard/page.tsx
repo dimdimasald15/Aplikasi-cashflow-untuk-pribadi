@@ -249,7 +249,7 @@ export default function DashboardPage() {
               </Link>
               <Link
                 href="/decision"
-                className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 SPK Belanja
               </Link>
@@ -342,7 +342,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={refreshSync}
-                    className="min-h-11 rounded-ctrl border border-hairline-strong px-3 text-xs font-bold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="min-h-11 rounded-card border px-3 text-xs font-bold btn-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Coba Sinkronisasi Ulang
                   </button>

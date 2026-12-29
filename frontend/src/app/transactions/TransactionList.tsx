@@ -6,8 +6,8 @@ import type { TransactionGroup } from "./transactionGroups";
 export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 const button = `inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
 export const primaryButton = `${button} rounded-ctrl bg-primary text-on-primary hover:bg-primary-deep`;
-export const outlineButton = `${button} rounded-card border border-hairline-strong bg-canvas text-primary hover:bg-canvas-soft`;
-export const dangerButton = `${button} rounded-card border border-danger bg-canvas text-danger hover:bg-canvas-soft`;
+export const outlineButton = `${button} rounded-card border btn-outline`;
+export const dangerButton = `${button} rounded-card border btn-danger`;
 export const fieldClass = `min-h-11 rounded-ctrl border border-hairline-strong bg-canvas px-3 py-2 text-sm text-ink ${focusRing}`;
 
 export const typeDot: Record<TransactionType, string> = {
@@ -238,13 +238,13 @@ function TransactionRow({
         </p>
       </div>
       <div data-no-row-click className="col-span-2 col-start-2 row-start-3 flex min-w-0 cursor-default flex-wrap justify-end gap-1 @4xl:col-span-1 @4xl:col-start-7 @4xl:row-start-1">
-        <button data-detail-trigger type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={(event) => onDetails(tx, event.currentTarget)} className={`${iconButton} border-hairline-strong text-primary`}>
+        <button data-detail-trigger type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={(event) => onDetails(tx, event.currentTarget)} className={`${iconButton} border btn-outline`}>
           <ActionIcon name="detail" />
         </button>
-        <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border-hairline-strong text-primary`}>
+        <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border btn-outline`}>
           <ActionIcon name="edit" />
         </button>
-        <button type="button" aria-label="Hapus transaksi" title="Hapus transaksi" onClick={() => onDelete(tx)} className={`${iconButton} border-danger text-danger`}>
+        <button type="button" aria-label="Hapus transaksi" title="Hapus transaksi" onClick={() => onDelete(tx)} className={`${iconButton} border btn-danger`}>
           <ActionIcon name="delete" />
         </button>
       </div>

@@ -7,8 +7,8 @@ import { TRANSACTION_TYPES, type Category, type CategoryPayload, type Transactio
 
 export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 const button = `min-h-11 rounded-ctrl px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint ${focusRing}`;
-export const bulkSecondary = `${button} border border-hairline-strong bg-canvas text-primary hover:bg-canvas-soft`;
-export const bulkDanger = `${button} border border-danger bg-canvas text-danger hover:bg-canvas-soft disabled:border-hairline`;
+export const bulkSecondary = `${button} border btn-outline`;
+export const bulkDanger = `${button} border btn-danger`;
 export const bulkPrimary = `${button} bg-primary text-on-primary hover:bg-primary-deep`;
 const field = `mt-1 block min-h-10 min-w-0 rounded-ctrl border border-hairline-strong bg-canvas text-sm text-ink ${focusRing}`;
 export const defaultCategoryColor = "#008254";

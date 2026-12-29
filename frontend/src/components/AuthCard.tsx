@@ -68,7 +68,7 @@ export function AuthCard({
           type="button"
           onClick={onGoogle}
           disabled={disabled}
-          className={`${button} border border-hairline-strong bg-canvas text-primary-deep hover:bg-mint-50`}
+          className={`${button} border btn-outline`}
         >
           {googleLabel}
         </button>

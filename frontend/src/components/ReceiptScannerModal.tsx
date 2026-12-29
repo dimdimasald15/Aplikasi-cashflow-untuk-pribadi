@@ -12,7 +12,7 @@ const JPEG_QUALITY = 0.85;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp)$/i;
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
-const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft disabled:bg-hairline disabled:text-faint ${focusRing}`;
+const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline ${focusRing}`;
 
 interface PreparedImage {
   file: File;

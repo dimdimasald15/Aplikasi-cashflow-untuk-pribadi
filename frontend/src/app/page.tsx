@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 
 const greenFocus = "focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary";
 const canvasButton = `inline-flex min-h-11 items-center justify-center rounded-ctrl bg-canvas px-5 py-2.5 text-sm font-bold text-primary transition-colors duration-150 hover:bg-mint-50 motion-reduce:transition-none ${greenFocus}`;
-const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border border-on-primary px-5 py-2.5 text-sm font-bold text-on-primary transition-colors duration-150 hover:bg-forest motion-reduce:transition-none ${greenFocus}`;
+const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border px-5 py-2.5 text-sm font-bold btn-outline-on-dark ${greenFocus}`;
 
 const features = [
   {
