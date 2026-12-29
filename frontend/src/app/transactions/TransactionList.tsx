@@ -26,7 +26,7 @@ export function formatTransactionDate(date: string) {
 }
 
 const columns = "@4xl:grid-cols-[44px_104px_minmax(0,1fr)_112px_minmax(0,1.3fr)_120px_128px]";
-const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-card border hover:bg-canvas-soft @4xl:size-10 ${focusRing}`;
+const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-card border @4xl:size-10 ${focusRing}`;
 const iconPaths = {
   detail: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3",
@@ -241,7 +241,7 @@ function TransactionRow({
         <button data-detail-trigger type="button" aria-haspopup="dialog" aria-label="Lihat detail transaksi" title="Lihat detail transaksi" onClick={(event) => onDetails(tx, event.currentTarget)} className={`${iconButton} border btn-outline`}>
           <ActionIcon name="detail" />
         </button>
-        <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border btn-outline`}>
+        <button type="button" aria-label="Ubah transaksi" title="Ubah transaksi" onClick={() => onEdit(tx)} className={`${iconButton} border btn-edit`}>
           <ActionIcon name="edit" />
         </button>
         <button type="button" aria-label="Hapus transaksi" title="Hapus transaksi" onClick={() => onDelete(tx)} className={`${iconButton} border btn-danger`}>

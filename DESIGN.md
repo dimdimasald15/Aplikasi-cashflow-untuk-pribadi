@@ -222,27 +222,31 @@ components:
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.hairline-strong}"
-    hoverBackgroundColor: "{colors.hairline-strong}"
-    hoverTextColor: "{colors.ink}"
-    pressedBackgroundColor: "{colors.faint}"
-    pressedTextColor: "{colors.ink}"
+    hoverBackgroundColor: "{colors.mint-100}"
+    hoverBorderColor: "{colors.primary}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.mint-200}"
+    pressedBorderColor: "{colors.primary}"
+    pressedTextColor: "{colors.forest}"
 
   button-outline-accent:
-    backgroundColor: "{colors.canvas}"
+    backgroundColor: "{colors.lime-panel}"
     textColor: "{colors.primary}"
     typography: "{typography.ui-label}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.primary}"
-    hoverBackgroundColor: "{colors.primary}"
-    hoverTextColor: "{colors.on-primary}"
-    pressedBackgroundColor: "{colors.primary-deep}"
-    pressedTextColor: "{colors.on-primary}"
+    hoverBackgroundColor: "{colors.lime-hero}"
+    hoverBorderColor: "{colors.primary}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-accent}"
+    pressedBorderColor: "{colors.primary-deep}"
+    pressedTextColor: "{colors.forest}"
 
   button-danger:
-    description: "Hapus transaksi, kategori, anggaran, atau nota. Satu-satunya tombol berwarna error; selalu bentuk outline."
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.error}"
+    description: "Hapus transaksi, kategori, anggaran, atau nota. Tombol merah solid agar bahaya terbaca langsung; kontras teks on-primary 4,73:1."
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.on-primary}"
     typography: "{typography.ui-label}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
@@ -252,6 +256,21 @@ components:
     pressedBackgroundColor: "{colors.error}"
     pressedTextColor: "{colors.on-primary}"
 
+  button-edit:
+    description: "Tombol ubah/edit. Latar lime-accent agar aksi edit terbaca sebagai aksi positif yang cerah di samping tombol detail netral dan tombol hapus merah; hover naik ke lime-hero."
+    backgroundColor: "{colors.lime-accent}"
+    textColor: "{colors.forest}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.lime-accent}"
+    hoverBackgroundColor: "{colors.lime-hero}"
+    hoverBorderColor: "{colors.lime-hero}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-ribbon}"
+    pressedBorderColor: "{colors.lime-ribbon}"
+    pressedTextColor: "{colors.forest}"
+
   button-outline-on-dark:
     backgroundColor: "transparent"
     textColor: "{colors.on-primary}"
@@ -259,10 +278,12 @@ components:
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.on-primary}"
-    hoverBackgroundColor: "{colors.on-primary}"
-    hoverTextColor: "{colors.primary}"
-    pressedBackgroundColor: "{colors.on-primary}"
-    pressedTextColor: "{colors.primary}"
+    hoverBackgroundColor: "{colors.lime-hero}"
+    hoverBorderColor: "{colors.lime-hero}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-accent}"
+    pressedBorderColor: "{colors.lime-accent}"
+    pressedTextColor: "{colors.forest}"
 
   field-container:
     description: "Pembungkus input form. Chrome (border, radius) ada di sini, bukan di input."
@@ -801,10 +822,11 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 - **`{button-primary}`**: aksi utama ("Simpan transaksi", "Hitung", "Scan struk"). Hover `{colors.primary-deep}`, pressed `{colors.forest}`. Satu tombol primer per area.
 - **`{button-secondary}`**: pasangan tenang ("Batal").
-- **`{button-outline}`** (netral): utilitas ringkas ("Ekspor CSV", "Impor CSV", filter, tombol periode). Diam: latar `{colors.canvas}`, garis `{colors.hairline-strong}`, teks `{colors.ink}`. Hover: latar `{colors.hairline-strong}`, teks `{colors.ink}` (14,86:1). Pressed: latar `{colors.faint}`, teks `{colors.ink}` (9,98:1). Teks tidak memakai `{colors.primary}` karena di atas `{colors.hairline-strong}` kontrasnya hanya 3,44:1.
-- **`{button-outline-accent}`**: aksi sekunder yang ditonjolkan ("Scan struk (OCR)"). Diam: latar canvas, garis dan teks `{colors.primary}`. Hover: latar `{colors.primary}`, teks `{colors.on-primary}` (4,86:1). Pressed: latar `{colors.primary-deep}` (7,05:1).
-- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal. Diam: latar canvas, garis dan teks `{colors.error}`. Hover: latar `{colors.error}`, teks `{colors.on-primary}` (4,73:1). Pressed sama dengan hover.
-- **`{button-outline-on-dark}`**: tombol outline di atas `{balance-band}` dan band Login/Landing. Diam: transparan, garis dan teks `{colors.on-primary}`. Hover: latar `{colors.on-primary}`, teks `{colors.primary}` (4,86:1).
+- **`{button-outline}`** (netral): utilitas ringkas ("Ekspor CSV", "Impor CSV", filter, tombol periode). Diam: latar `{colors.canvas}`, garis `{colors.hairline-strong}`, teks `{colors.ink}`. Hover: latar `{colors.mint-100}`, garis `{colors.primary}`, teks `{colors.forest}`. Pressed: latar `{colors.mint-200}`, garis `{colors.primary}`, teks `{colors.forest}`. Warna muncul saat hover/pressed agar tombol tetap tenang saat diam, tetapi jelas merespons interaksi.
+- **`{button-outline-accent}`**: aksi sekunder yang ditonjolkan ("Scan struk (OCR)"). Diam: latar `{colors.lime-panel}`, garis dan teks `{colors.primary}`. Hover: latar `{colors.lime-hero}`, garis `{colors.primary}`, teks `{colors.forest}`. Pressed: latar `{colors.lime-accent}`, garis `{colors.primary-deep}`, teks `{colors.forest}`.
+- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal. Diam dan hover/pressed: latar `{colors.error}` solid, garis `{colors.error}`, teks `{colors.on-primary}` (4,73:1). Merah dipakai sejak diam agar aksi destruktif terbaca langsung dan tidak tertukar dengan tombol netral.
+- **`{button-outline-on-dark}`**: tombol outline di atas `{balance-band}` dan band Login/Landing. Diam: transparan, garis dan teks `{colors.on-primary}`. Hover: latar `{colors.lime-hero}`, garis `{colors.lime-hero}`, teks `{colors.forest}`. Pressed: latar `{colors.lime-accent}`, garis `{colors.lime-accent}`, teks `{colors.forest}`.
+- **`{button-edit}`**: aksi ubah/edit. Diam: latar dan garis `{colors.lime-accent}`, teks `{colors.forest}`. Hover: latar `{colors.lime-hero}`. Pressed: latar `{colors.lime-ribbon}`. Dipakai berdampingan dengan tombol detail netral dan `{button-danger}` merah agar ketiga aksi baris mudah dibedakan.
 - Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan, dan tanpa efek hover.
 
 ### Form

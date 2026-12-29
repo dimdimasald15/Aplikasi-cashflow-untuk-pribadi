@@ -417,7 +417,7 @@ function TransactionsContent() {
                   setScannerOpen(true);
                 }}
                 disabled={categories.length === 0}
-                className={outlineButton}
+                className={`${outlineButton} btn-outline-accent`}
               >
                 <svg
                   className="h-4 w-4"
