@@ -203,7 +203,7 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.md}"
     hoverBackgroundColor: "{colors.primary-deep}"
     pressedBackgroundColor: "{colors.forest}"
@@ -212,15 +212,32 @@ components:
     backgroundColor: "{colors.canvas-soft}"
     textColor: "{colors.primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.md}"
 
   button-outline:
-    textColor: "{colors.primary}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.ui-label}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.hairline-strong}"
+    hoverBackgroundColor: "{colors.hairline-strong}"
+    hoverTextColor: "{colors.ink}"
+    pressedBackgroundColor: "{colors.faint}"
+    pressedTextColor: "{colors.ink}"
+
+  button-outline-accent:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.primary}"
+    hoverBackgroundColor: "{colors.primary}"
+    hoverTextColor: "{colors.on-primary}"
+    pressedBackgroundColor: "{colors.primary-deep}"
+    pressedTextColor: "{colors.on-primary}"
 
   button-danger:
     description: "Hapus transaksi, kategori, anggaran, atau nota. Satu-satunya tombol berwarna error; selalu bentuk outline."
@@ -230,6 +247,22 @@ components:
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.error}"
+    hoverBackgroundColor: "{colors.error}"
+    hoverTextColor: "{colors.on-primary}"
+    pressedBackgroundColor: "{colors.error}"
+    pressedTextColor: "{colors.on-primary}"
+
+  button-outline-on-dark:
+    backgroundColor: "transparent"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.on-primary}"
+    hoverBackgroundColor: "{colors.on-primary}"
+    hoverTextColor: "{colors.primary}"
+    pressedBackgroundColor: "{colors.on-primary}"
+    pressedTextColor: "{colors.primary}"
 
   field-container:
     description: "Pembungkus input form. Chrome (border, radius) ada di sini, bukan di input."
@@ -237,7 +270,7 @@ components:
     borderColor: "{colors.hairline-strong}"
     focusBorderColor: "{colors.primary}"
     errorBorderColor: "{colors.error}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.sm} {spacing.md}"
 
   text-input:
@@ -309,7 +342,7 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.body}"
     typography: "{typography.ui-sm}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     borderColor: "{colors.hairline-strong}"
     activeBackgroundColor: "{colors.primary}"
     activeTextColor: "{colors.on-primary}"
@@ -382,7 +415,7 @@ components:
     activeBackgroundColor: "{colors.primary}"
     activeTextColor: "{colors.on-primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
 
   pivot-header:
     backgroundColor: "{colors.canvas-soft}"
@@ -749,14 +782,14 @@ Kedalaman utama datang dari blok warna: band hijau (satu-satunya bidang jenuh), 
 | Token | Nilai | Dipakai pada |
 |---|---|---|
 | `none` | 0 | `{text-input}`, tepi tabel |
-| `xs` | 2px | Tombol primer/sekunder, `{field-container}`, `{segmented-urgency}` |
+| `xs` | 2px | `{field-container}`, `{segmented-urgency}` |
 | `sm` | 4px | `{sidebar-row}`, blok kecil |
 | `lg` | 8px | `{card}`, `{button-outline}`, `{button-danger}`, `{insight-panel}`, `{stat-block-dark}`, `{stat-chip-light}`, `{verdict-beli}`, `{verdict-hold}`, `{modal-card}`, `{toast}`, `{dropzone}` |
 | `xl` | 10px | `{type-chip}`, `{ocr-chip}` |
 | `xxl` | 12px | `{category-card}`, `{budget-card}` |
 | `xxxl` | 16px | `{section-panel-mint}` |
 | `tooltip` | 20px | Popover bantuan ("?") saja |
-| `full` | 9999px | `{icon-circle-active}`, `{toggle-switch}`, `{progress-bar}`, avatar |
+| `full` | 9999px | Tombol primer/sekunder, `{icon-circle-active}`, `{toggle-switch}`, `{progress-bar}`, avatar |
 
 Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
@@ -764,11 +797,15 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 ### Tombol
 
+**Aturan hover tombol outline:** saat hover, latar diisi dengan warna garis tepi tombol itu, dan warna teks serta ikon berpindah ke warna yang kontras dengan latar tersebut (>= 4,5:1). Teks tidak boleh tetap berwarna sama dengan latar hover. Transisi warna 150ms (tanpa transisi bila `prefers-reduced-motion`). Hover hanya berlaku di perangkat yang mendukung hover dan tidak berlaku pada tombol nonaktif. Ikon memakai `currentColor` agar ikut berganti warna.
+
 - **`{button-primary}`**: aksi utama ("Simpan transaksi", "Hitung", "Scan struk"). Hover `{colors.primary-deep}`, pressed `{colors.forest}`. Satu tombol primer per area.
-- **`{button-secondary}`**: pasangan tenang ("Batal", "Impor CSV").
-- **`{button-outline}`**: utilitas ringkas ("Ekspor CSV", filter, tombol periode).
-- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal.
-- Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan.
+- **`{button-secondary}`**: pasangan tenang ("Batal").
+- **`{button-outline}`** (netral): utilitas ringkas ("Ekspor CSV", "Impor CSV", filter, tombol periode). Diam: latar `{colors.canvas}`, garis `{colors.hairline-strong}`, teks `{colors.ink}`. Hover: latar `{colors.hairline-strong}`, teks `{colors.ink}` (14,86:1). Pressed: latar `{colors.faint}`, teks `{colors.ink}` (9,98:1). Teks tidak memakai `{colors.primary}` karena di atas `{colors.hairline-strong}` kontrasnya hanya 3,44:1.
+- **`{button-outline-accent}`**: aksi sekunder yang ditonjolkan ("Scan struk (OCR)"). Diam: latar canvas, garis dan teks `{colors.primary}`. Hover: latar `{colors.primary}`, teks `{colors.on-primary}` (4,86:1). Pressed: latar `{colors.primary-deep}` (7,05:1).
+- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal. Diam: latar canvas, garis dan teks `{colors.error}`. Hover: latar `{colors.error}`, teks `{colors.on-primary}` (4,73:1). Pressed sama dengan hover.
+- **`{button-outline-on-dark}`**: tombol outline di atas `{balance-band}` dan band Login/Landing. Diam: transparan, garis dan teks `{colors.on-primary}`. Hover: latar `{colors.on-primary}`, teks `{colors.primary}` (4,86:1).
+- Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan, dan tanpa efek hover.
 
 ### Form
 
