@@ -140,9 +140,9 @@ body {
 }
 
 @utility btn-danger {
-  background-color: var(--color-danger);
+  background-color: var(--color-canvas);
   border-color: var(--color-danger);
-  color: var(--color-on-primary);
+  color: var(--color-danger);
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 
   &:disabled,
@@ -172,9 +172,9 @@ body {
 }
 
 @utility btn-edit {
-  background-color: var(--color-lime-accent);
-  border-color: var(--color-lime-accent);
-  color: var(--color-forest);
+  background-color: var(--color-canvas);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 
   &:disabled,
@@ -186,15 +186,15 @@ body {
 
   @media (hover: hover) {
     &:hover:not(:disabled):not([aria-disabled="true"]) {
-      background-color: var(--color-lime-hero);
-      border-color: var(--color-lime-hero);
+      background-color: var(--color-lime-accent);
+      border-color: var(--color-primary);
       color: var(--color-forest);
     }
   }
 
   &:active:not(:disabled):not([aria-disabled="true"]) {
-    background-color: var(--color-lime-ribbon);
-    border-color: var(--color-lime-ribbon);
+    background-color: var(--color-lime-hero);
+    border-color: var(--color-primary);
     color: var(--color-forest);
   }
 
