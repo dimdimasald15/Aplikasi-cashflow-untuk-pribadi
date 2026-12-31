@@ -109,7 +109,7 @@ export function CsvImportExportBar({
           type="button"
           onClick={handleExport}
           disabled={exporting}
-          className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {exporting ? "Mengekspor..." : "Export CSV"}
         </button>
@@ -120,7 +120,7 @@ export function CsvImportExportBar({
             setResult(null);
             setModalOpen(true);
           }}
-          className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Import CSV
         </button>
@@ -169,7 +169,7 @@ export function CsvImportExportBar({
                 <code>Rp. 25.000,-</code>, <code>IDR 1,500,000.50</code>).
                 Kategori baru otomatis dibuat sebagai <strong>EXPENSE</strong>{" "}
                 dengan{" "}
-                <code className="rounded bg-white px-1 py-0.5 font-semibold">
+                <code className="rounded bg-canvas px-1 py-0.5 font-semibold">
                   is_default: true
                 </code>
                 .
@@ -232,7 +232,7 @@ export function CsvImportExportBar({
                 type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={importing}
-                className="min-h-11 rounded-ctrl border border-hairline-strong px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                className="min-h-11 rounded-card border px-4 py-2 text-sm font-bold btn-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Tutup
               </button>

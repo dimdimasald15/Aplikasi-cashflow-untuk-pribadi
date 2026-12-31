@@ -5,7 +5,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 min-h-11 rounded-ctrl border border-hairline-strong px-3 text-sm font-bold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="mt-2 min-h-11 rounded-card border px-3 text-sm font-bold btn-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         Coba lagi
       </button>

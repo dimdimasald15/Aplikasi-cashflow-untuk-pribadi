@@ -85,6 +85,10 @@ func (s stubUserStore) SyncUser(_ context.Context, uid, email string) (user.User
 	return user.User{UID: uid, Email: email, InitialBalance: s.u.InitialBalance}, false, s.err
 }
 
+func (s stubUserStore) UpdateProfile(_ context.Context, uid, email string, p user.Profile) (user.User, error) {
+	return user.User{UID: uid, Email: email, Profile: p}, s.err
+}
+
 func (s stubUserStore) GetUser(_ context.Context, _ string) (user.User, error) {
 	if s.err != nil {
 		return user.User{}, s.err

@@ -468,7 +468,7 @@ export function TransactionForm({
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className={`min-h-11 rounded-card border border-hairline-strong px-4 py-2 text-sm font-bold text-primary hover:bg-canvas-soft disabled:bg-hairline disabled:text-faint ${focusRing}`}
+              className={`min-h-11 rounded-card border px-4 py-2 text-sm font-bold btn-outline ${focusRing}`}
             >
               Batal
             </button>

@@ -132,6 +132,7 @@ func main() {
 
 	mux.Handle("POST /api/v1/users/sync", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.Sync)))
 	mux.Handle("PATCH /api/v1/users/initial-balance", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.UpdateInitialBalance)))
+	mux.Handle("PATCH /api/v1/users/profile", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(userHandler.UpdateProfile)))
 	mux.Handle("GET /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.List)))
 	mux.Handle("POST /api/v1/categories", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Create)))
 	mux.Handle("PUT /api/v1/categories/{id}", middleware.RequireAuth(tokenVerifier, http.HandlerFunc(categoryHandler.Update)))

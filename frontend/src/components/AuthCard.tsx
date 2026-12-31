@@ -26,8 +26,8 @@ export function AuthCard({
 }: AuthCardProps) {
   return (
     <main className="relative isolate flex flex-1 flex-col items-center px-4 pt-9 pb-8 sm:px-6 sm:pt-14 sm:pb-12">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-58 bg-linear-to-r from-forest to-primary sm:h-68" />
-      <header className="w-full max-w-md text-center text-on-primary">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-58 bg-linear-to-r from-band-from to-band-to sm:h-68" />
+      <header className="w-full max-w-md text-center text-on-band">
         <p className="flex items-center justify-center gap-2 text-[32px] leading-tight font-bold tracking-tight text-lime-hero sm:text-[52px]">
           <BrandMark />
           <span>Arus Tenang</span>
@@ -68,7 +68,7 @@ export function AuthCard({
           type="button"
           onClick={onGoogle}
           disabled={disabled}
-          className={`${button} border border-hairline-strong bg-canvas text-primary-deep hover:bg-mint-50`}
+          className={`${button} border btn-outline`}
         >
           {googleLabel}
         </button>

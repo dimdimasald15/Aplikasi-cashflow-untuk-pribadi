@@ -13,7 +13,7 @@ interface TransactionPaginationProps {
 
 const number = new Intl.NumberFormat("id-ID");
 const pageButton = `min-h-11 min-w-11 items-center justify-center rounded-ctrl border px-2 text-sm font-medium tabular-nums disabled:cursor-not-allowed disabled:bg-hairline disabled:text-faint ${focusRing}`;
-const outline = "border-hairline-strong bg-canvas text-ink hover:bg-canvas-soft";
+const outline = "border btn-outline";
 
 function pageNumbers(page: number, count: number): Array<number | "left-gap" | "right-gap"> {
   if (count <= 7) return Array.from({ length: count }, (_, index) => index + 1);

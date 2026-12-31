@@ -4,9 +4,9 @@ import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { useAuth } from "@/context/AuthContext";
 
-const greenFocus = "focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary";
+const greenFocus = "focus:outline-none focus-visible:ring-2 focus-visible:ring-on-band focus-visible:ring-offset-2 focus-visible:ring-offset-band-to";
 const canvasButton = `inline-flex min-h-11 items-center justify-center rounded-ctrl bg-canvas px-5 py-2.5 text-sm font-bold text-primary transition-colors duration-150 hover:bg-mint-50 motion-reduce:transition-none ${greenFocus}`;
-const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border border-on-primary px-5 py-2.5 text-sm font-bold text-on-primary transition-colors duration-150 hover:bg-forest motion-reduce:transition-none ${greenFocus}`;
+const outlineButton = `inline-flex min-h-11 items-center justify-center rounded-card border px-5 py-2.5 text-sm font-bold btn-outline-on-dark ${greenFocus}`;
 
 const features = [
   {
@@ -32,17 +32,17 @@ export default function Home() {
 
   return (
     <main className="@container flex flex-1 flex-col bg-canvas-soft text-body">
-      <section className="bg-linear-to-r from-forest to-primary px-5 py-10 text-on-primary sm:px-8 sm:py-16">
+      <section className="bg-linear-to-r from-band-from to-band-to px-5 py-10 text-on-band sm:px-8 sm:py-16">
         <div className="mx-auto w-full max-w-[1200px]">
           <p className="flex items-center gap-2 text-xl font-medium text-lime-hero">
             <BrandMark />
             <span>Arus Tenang</span>
           </p>
 
-          <h1 className="mt-8 max-w-3xl text-[40px] leading-[1.15] font-bold tracking-tight text-on-primary sm:text-[52px]">
+          <h1 className="mt-8 max-w-3xl text-[40px] leading-[1.15] font-bold tracking-tight text-on-band sm:text-[52px]">
             Arus kas pribadi, tanpa panik.
           </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-on-primary">
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-on-band">
             Catat pemasukan dan pengeluaran, pantau anggaran bulanan, dan putuskan pembelian besar dengan lebih tenang.
           </p>
 

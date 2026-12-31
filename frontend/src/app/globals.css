@@ -4,12 +4,13 @@ html:has(dialog[data-app-dialog]:modal) {
   overflow: hidden;
 }
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/* Dideklarasikan ulang pada pratinjau agar mengikuti tema pratinjau. */
+:root, [data-theme-preview] {
+  --background: var(--color-canvas-soft);
+  --foreground: var(--color-body);
 }
 
-/* Design system Arus Tenang (DESIGN.md) — Tailwind v4 @theme.
+/* Design system Arus Tenang (DESIGN.md) â€” Tailwind v4 @theme.
    Semua token ditambahkan lewat extend tanpa menghapus skala bawaan. */
 @theme {
   --color-primary: #008254;
@@ -35,6 +36,11 @@ html:has(dialog[data-app-dialog]:modal) {
   --color-link: #005fb9;
   --color-info: #4b99e6;
   --color-danger: #de2828;
+  --color-scrim: #000000;
+  /* Band merek (hijau di tema terang) */
+  --color-band-from: #00482f;
+  --color-band-to: #008254;
+  --color-on-band: #ffffff;
   /* Tipe transaksi (titik penanda, bukan latar teks) */
   --color-tx-income: #008254;
   --color-tx-expense: #3d4045;
@@ -47,7 +53,7 @@ html:has(dialog[data-app-dialog]:modal) {
   --color-chart-expense: #3d4045;
   --color-chart-surplus: #4b99e6;
 
-  /* Radius semantik — nama berbeda dari skala bawaan agar tidak menimpanya */
+  /* Radius semantik â€” nama berbeda dari skala bawaan agar tidak menimpanya */
   --radius-ctrl: 2px;
   --radius-chip: 10px;
   --radius-card: 8px;
@@ -71,4 +77,607 @@ html:has(dialog[data-app-dialog]:modal) {
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Tombol outline Arus Tenang (DESIGN.md). Hover mengisi latar dengan warna
+   garis tepi; teks/ikon berpindah ke warna kontras >= 4,5:1. */
+@utility btn-outline {
+  background-color: var(--color-canvas);
+  border-color: var(--color-hairline-strong);
+  color: var(--color-ink);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: var(--color-hairline);
+    border-color: var(--color-hairline);
+    color: var(--color-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: var(--color-mint-100);
+      border-color: var(--color-primary);
+      color: var(--color-forest);
+    }
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-mint-200);
+    border-color: var(--color-primary);
+    color: var(--color-forest);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility btn-outline-accent {
+  background-color: var(--color-lime-panel);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: var(--color-hairline);
+    border-color: var(--color-hairline);
+    color: var(--color-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: var(--color-lime-hero);
+      border-color: var(--color-primary);
+      color: var(--color-forest);
+    }
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-lime-accent);
+    border-color: var(--color-primary-deep);
+    color: var(--color-forest);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility btn-danger {
+  background-color: var(--color-canvas);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: var(--color-hairline);
+    border-color: var(--color-hairline);
+    color: var(--color-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: var(--color-danger);
+      border-color: var(--color-danger);
+      color: var(--color-on-primary);
+    }
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--color-on-primary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility btn-edit {
+  background-color: var(--color-canvas);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: var(--color-hairline);
+    border-color: var(--color-hairline);
+    color: var(--color-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: var(--color-lime-accent);
+      border-color: var(--color-primary);
+      color: var(--color-forest);
+    }
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-lime-hero);
+    border-color: var(--color-primary);
+    color: var(--color-forest);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility btn-outline-on-dark {
+  background-color: transparent;
+  border-color: var(--color-on-primary);
+  color: var(--color-on-primary);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background-color: var(--color-hairline);
+    border-color: var(--color-hairline);
+    color: var(--color-faint);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
+      background-color: var(--color-lime-hero);
+      border-color: var(--color-lime-hero);
+      color: var(--color-forest);
+    }
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-lime-accent);
+    border-color: var(--color-lime-accent);
+    color: var(--color-forest);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Tema. Nilai di sini menimpa token @theme. */
+:root[data-theme="terang"], [data-theme-preview="terang"] {
+  color-scheme: light;
+  --color-primary: #008254;
+  --color-primary-deep: #006642;
+  --color-forest: #00482f;
+  --color-on-primary: #ffffff;
+  --color-lime-hero: #9ae600;
+  --color-lime-panel: #e8fdac;
+  --color-lime-accent: #ddfa88;
+  --color-lime-ribbon: #a8ea4c;
+  --color-logo-lime: #8dc63f;
+  --color-canvas: #ffffff;
+  --color-canvas-soft: #f7f7f7;
+  --color-mint-50: #effcf8;
+  --color-mint-100: #e3faf2;
+  --color-mint-200: #b7ecda;
+  --color-hairline: #ebebec;
+  --color-hairline-strong: #d8d9da;
+  --color-ink: #000000;
+  --color-body: #3d4045;
+  --color-muted: #64666a;
+  --color-faint: #b1b3b5;
+  --color-link: #005fb9;
+  --color-info: #4b99e6;
+  --color-danger: #de2828;
+  --color-scrim: #000000;
+  --color-band-from: #00482f;
+  --color-band-to: #008254;
+  --color-on-band: #ffffff;
+  --color-tx-income: #008254;
+  --color-tx-expense: #3d4045;
+  --color-tx-investment: #4b99e6;
+  --color-tx-debt-in: #8dc63f;
+  --color-tx-debt-out: #64666a;
+  --color-chart-income: #008254;
+  --color-chart-net-income: #00482f;
+  --color-chart-expense: #3d4045;
+  --color-chart-surplus: #4b99e6;
+}
+
+:root[data-theme="monokai"], [data-theme-preview="monokai"] {
+  color-scheme: dark;
+  --color-primary: #a6e22e;
+  --color-primary-deep: #b2e64b;
+  --color-forest: #c7eb7c;
+  --color-on-primary: #1e1f1a;
+  --color-band-from: #2c321c;
+  --color-band-to: #3f4e1f;
+  --color-on-band: #f8f8f2;
+  --color-lime-hero: #e6db74;
+  --color-lime-panel: #46452f;
+  --color-lime-accent: #605e3b;
+  --color-lime-ribbon: #e6db74;
+  --color-logo-lime: #e6db74;
+  --color-canvas: #272822;
+  --color-canvas-soft: #1e1f1a;
+  --color-mint-50: #323923;
+  --color-mint-100: #3a4424;
+  --color-mint-200: #4d6026;
+  --color-hairline: #3a3b35;
+  --color-hairline-strong: #4f504a;
+  --color-ink: #f8f8f2;
+  --color-body: #dbd9cc;
+  --color-muted: #a59f85;
+  --color-faint: #736f5d;
+  --color-link: #66d9ef;
+  --color-info: #66d9ef;
+  --color-danger: #f94e8c;
+  --color-scrim: #000000;
+  --color-tx-income: #a6e22e;
+  --color-tx-expense: #dbd9cc;
+  --color-tx-investment: #66d9ef;
+  --color-tx-debt-in: #e6db74;
+  --color-tx-debt-out: #a59f85;
+  --color-chart-income: #a6e22e;
+  --color-chart-net-income: #e6db74;
+  --color-chart-expense: #dbd9cc;
+  --color-chart-surplus: #66d9ef;
+}
+
+:root[data-theme="night-owl"], [data-theme-preview="night-owl"] {
+  color-scheme: dark;
+  --color-primary: #82aaff;
+  --color-primary-deep: #94b6ff;
+  --color-forest: #a4bff7;
+  --color-on-primary: #011627;
+  --color-band-from: #0e253d;
+  --color-band-to: #203a5b;
+  --color-on-band: #d6deeb;
+  --color-lime-hero: #c792ea;
+  --color-lime-panel: #293454;
+  --color-lime-accent: #43446d;
+  --color-lime-ribbon: #c792ea;
+  --color-logo-lime: #c792ea;
+  --color-canvas: #0b2238;
+  --color-canvas-soft: #011627;
+  --color-mint-50: #162e4a;
+  --color-mint-100: #1d3656;
+  --color-mint-200: #2f4b74;
+  --color-hairline: #1d3348;
+  --color-hairline-strong: #32465a;
+  --color-ink: #d6deeb;
+  --color-body: #bccddc;
+  --color-muted: #8badc1;
+  --color-faint: #58758a;
+  --color-link: #7fdbca;
+  --color-info: #7fdbca;
+  --color-danger: #ef5350;
+  --color-scrim: #000000;
+  --color-tx-income: #82aaff;
+  --color-tx-expense: #bccddc;
+  --color-tx-investment: #7fdbca;
+  --color-tx-debt-in: #c792ea;
+  --color-tx-debt-out: #8badc1;
+  --color-chart-income: #82aaff;
+  --color-chart-net-income: #c792ea;
+  --color-chart-expense: #bccddc;
+  --color-chart-surplus: #7fdbca;
+}
+
+:root[data-theme="everforest"], [data-theme-preview="everforest"] {
+  color-scheme: dark;
+  --color-primary: #a7c080;
+  --color-primary-deep: #b3c992;
+  --color-forest: #d2d8b8;
+  --color-on-primary: #232a2e;
+  --color-band-from: #303936;
+  --color-band-to: #434e42;
+  --color-on-band: #ede6dc;
+  --color-lime-hero: #dbbc7f;
+  --color-lime-panel: #494b46;
+  --color-lime-accent: #615e4f;
+  --color-lime-ribbon: #dbbc7f;
+  --color-logo-lime: #dbbc7f;
+  --color-canvas: #2d353b;
+  --color-canvas-soft: #232a2e;
+  --color-mint-50: #384241;
+  --color-mint-100: #3f4a45;
+  --color-mint-200: #525f50;
+  --color-hairline: #3c4245;
+  --color-hairline-strong: #4d5150;
+  --color-ink: #d3c6aa;
+  --color-body: #c7c4b0;
+  --color-muted: #9da9a0;
+  --color-faint: #707b78;
+  --color-link: #7fbbb3;
+  --color-info: #7fbbb3;
+  --color-danger: #e67e80;
+  --color-scrim: #000000;
+  --color-tx-income: #a7c080;
+  --color-tx-expense: #c0bca6;
+  --color-tx-investment: #7fbbb3;
+  --color-tx-debt-in: #dbbc7f;
+  --color-tx-debt-out: #9da9a0;
+  --color-chart-income: #a7c080;
+  --color-chart-net-income: #dbbc7f;
+  --color-chart-expense: #c0bca6;
+  --color-chart-surplus: #7fbbb3;
+}
+
+:root[data-theme="dracula"], [data-theme-preview="dracula"] {
+  color-scheme: dark;
+  --color-primary: #c097f9;
+  --color-primary-deep: #c9a6fa;
+  --color-forest: #d6bef6;
+  --color-on-primary: #21222c;
+  --color-band-from: #312e40;
+  --color-band-to: #473e5d;
+  --color-on-band: #f8f8f2;
+  --color-lime-hero: #ff79c6;
+  --color-lime-panel: #4a374d;
+  --color-lime-accent: #684261;
+  --color-lime-ribbon: #ff79c6;
+  --color-logo-lime: #ff79c6;
+  --color-canvas: #282a36;
+  --color-canvas-soft: #21222c;
+  --color-mint-50: #353348;
+  --color-mint-100: #3e3a53;
+  --color-mint-200: #554a70;
+  --color-hairline: #3b3d47;
+  --color-hairline-strong: #50515a;
+  --color-ink: #f8f8f2;
+  --color-body: #dbdde2;
+  --color-muted: #a4acc4;
+  --color-faint: #72788b;
+  --color-link: #8be9fd;
+  --color-info: #8be9fd;
+  --color-danger: #ff5555;
+  --color-scrim: #000000;
+  --color-tx-income: #c097f9;
+  --color-tx-expense: #dbdde2;
+  --color-tx-investment: #8be9fd;
+  --color-tx-debt-in: #ff79c6;
+  --color-tx-debt-out: #a4acc4;
+  --color-chart-income: #c097f9;
+  --color-chart-net-income: #ff79c6;
+  --color-chart-expense: #dbdde2;
+  --color-chart-surplus: #8be9fd;
+}
+
+:root[data-theme="nord"], [data-theme-preview="nord"] {
+  color-scheme: dark;
+  --color-primary: #a6cfdc;
+  --color-primary-deep: #b2d6e1;
+  --color-forest: #d4e5ef;
+  --color-on-primary: #2e3440;
+  --color-band-from: #3a4450;
+  --color-band-to: #4b5965;
+  --color-on-band: #f3f3f4;
+  --color-lime-hero: #a3be8c;
+  --color-lime-panel: #4c565b;
+  --color-lime-accent: #5a6763;
+  --color-lime-ribbon: #a3be8c;
+  --color-logo-lime: #a3be8c;
+  --color-canvas: #3b4252;
+  --color-canvas-soft: #2e3440;
+  --color-mint-50: #424d5d;
+  --color-mint-100: #475565;
+  --color-mint-200: #526878;
+  --color-hairline: #4b5261;
+  --color-hairline-strong: #5d6371;
+  --color-ink: #eceff4;
+  --color-body: #d8dee7;
+  --color-muted: #b4bdce;
+  --color-faint: #848c9c;
+  --color-link: #98b2cb;
+  --color-info: #98b2cb;
+  --color-danger: #e09ca3;
+  --color-scrim: #000000;
+  --color-tx-income: #a6cfdc;
+  --color-tx-expense: #d8dee7;
+  --color-tx-investment: #98b2cb;
+  --color-tx-debt-in: #a3be8c;
+  --color-tx-debt-out: #b4bdce;
+  --color-chart-income: #a6cfdc;
+  --color-chart-net-income: #a3be8c;
+  --color-chart-expense: #d8dee7;
+  --color-chart-surplus: #98b2cb;
+}
+
+:root[data-theme="tokyo-night"], [data-theme-preview="tokyo-night"] {
+  color-scheme: dark;
+  --color-primary: #7aa2f7;
+  --color-primary-deep: #8daff8;
+  --color-forest: #96b2f6;
+  --color-on-primary: #16161e;
+  --color-band-from: #202434;
+  --color-band-to: #2e3852;
+  --color-on-band: #c0caf5;
+  --color-lime-hero: #bb9af7;
+  --color-lime-panel: #342f47;
+  --color-lime-accent: #4a4165;
+  --color-lime-ribbon: #bb9af7;
+  --color-logo-lime: #bb9af7;
+  --color-canvas: #1a1b26;
+  --color-canvas-soft: #16161e;
+  --color-mint-50: #232739;
+  --color-mint-100: #282f45;
+  --color-mint-200: #374465;
+  --color-hairline: #292b39;
+  --color-hairline-strong: #3a3c4d;
+  --color-ink: #c0caf5;
+  --color-body: #adb7e1;
+  --color-muted: #8a93bd;
+  --color-faint: #5d6381;
+  --color-link: #7dcfff;
+  --color-info: #7dcfff;
+  --color-danger: #f7768e;
+  --color-scrim: #000000;
+  --color-tx-income: #7aa2f7;
+  --color-tx-expense: #adb7e1;
+  --color-tx-investment: #7dcfff;
+  --color-tx-debt-in: #bb9af7;
+  --color-tx-debt-out: #8a93bd;
+  --color-chart-income: #7aa2f7;
+  --color-chart-net-income: #bb9af7;
+  --color-chart-expense: #adb7e1;
+  --color-chart-surplus: #7dcfff;
+}
+
+:root[data-theme="gruvbox"], [data-theme-preview="gruvbox"] {
+  color-scheme: dark;
+  --color-primary: #fabd2f;
+  --color-primary-deep: #fbc64c;
+  --color-forest: #f4c963;
+  --color-on-primary: #1d2021;
+  --color-band-from: #333022;
+  --color-band-to: #524624;
+  --color-on-band: #efdfbe;
+  --color-lime-hero: #b8bb26;
+  --color-lime-panel: #3f4028;
+  --color-lime-accent: #535427;
+  --color-lime-ribbon: #b8bb26;
+  --color-logo-lime: #b8bb26;
+  --color-canvas: #282828;
+  --color-canvas-soft: #1d2021;
+  --color-mint-50: #3b3529;
+  --color-mint-100: #483e29;
+  --color-mint-200: #67552a;
+  --color-hairline: #3a3834;
+  --color-hairline-strong: #4d4a42;
+  --color-ink: #ebdbb2;
+  --color-body: #d4c4a2;
+  --color-muted: #a89984;
+  --color-faint: #756c5f;
+  --color-link: #83a598;
+  --color-info: #83a598;
+  --color-danger: #fb5744;
+  --color-scrim: #000000;
+  --color-tx-income: #fabd2f;
+  --color-tx-expense: #d4c4a2;
+  --color-tx-investment: #83a598;
+  --color-tx-debt-in: #b8bb26;
+  --color-tx-debt-out: #a89984;
+  --color-chart-income: #fabd2f;
+  --color-chart-net-income: #b8bb26;
+  --color-chart-expense: #d4c4a2;
+  --color-chart-surplus: #83a598;
+}
+
+:root[data-theme="catppuccin"], [data-theme-preview="catppuccin"] {
+  color-scheme: dark;
+  --color-primary: #cba6f7;
+  --color-primary-deep: #d2b2f8;
+  --color-forest: #ccb9f6;
+  --color-on-primary: #181825;
+  --color-band-from: #2a263a;
+  --color-band-to: #433a57;
+  --color-on-band: #cdd6f4;
+  --color-lime-hero: #a6e3a1;
+  --color-lime-panel: #343e40;
+  --color-lime-accent: #475950;
+  --color-lime-ribbon: #a6e3a1;
+  --color-logo-lime: #a6e3a1;
+  --color-canvas: #1e1e2e;
+  --color-canvas-soft: #181825;
+  --color-mint-50: #2e2a40;
+  --color-mint-100: #38324c;
+  --color-mint-200: #52476a;
+  --color-hairline: #2e2f40;
+  --color-hairline-strong: #3f4154;
+  --color-ink: #cdd6f4;
+  --color-body: #bfc8e5;
+  --color-muted: #a6adc8;
+  --color-faint: #70748a;
+  --color-link: #89b4fa;
+  --color-info: #89b4fa;
+  --color-danger: #f38ba8;
+  --color-scrim: #000000;
+  --color-tx-income: #cba6f7;
+  --color-tx-expense: #bfc8e5;
+  --color-tx-investment: #89b4fa;
+  --color-tx-debt-in: #a6e3a1;
+  --color-tx-debt-out: #a6adc8;
+  --color-chart-income: #cba6f7;
+  --color-chart-net-income: #a6e3a1;
+  --color-chart-expense: #bfc8e5;
+  --color-chart-surplus: #89b4fa;
+}
+
+:root[data-theme="rose-pine"], [data-theme-preview="rose-pine"] {
+  color-scheme: dark;
+  --color-primary: #ebbcba;
+  --color-primary-deep: #eec5c4;
+  --color-forest: #e7cad1;
+  --color-on-primary: #191724;
+  --color-band-from: #2e2833;
+  --color-band-to: #4b3f48;
+  --color-on-band: #e0def4;
+  --color-lime-hero: #9ccfd8;
+  --color-lime-panel: #333949;
+  --color-lime-accent: #445261;
+  --color-lime-ribbon: #9ccfd8;
+  --color-logo-lime: #9ccfd8;
+  --color-canvas: #1f1d2e;
+  --color-canvas-soft: #191724;
+  --color-mint-50: #312b3b;
+  --color-mint-100: #3e3543;
+  --color-mint-200: #5c4d58;
+  --color-hairline: #302e40;
+  --color-hairline-strong: #444254;
+  --color-ink: #e0def4;
+  --color-body: #c4c1da;
+  --color-muted: #908caa;
+  --color-faint: #636078;
+  --color-link: #c4a7e7;
+  --color-info: #c4a7e7;
+  --color-danger: #eb6f92;
+  --color-scrim: #000000;
+  --color-tx-income: #ebbcba;
+  --color-tx-expense: #c4c1da;
+  --color-tx-investment: #c4a7e7;
+  --color-tx-debt-in: #9ccfd8;
+  --color-tx-debt-out: #908caa;
+  --color-chart-income: #ebbcba;
+  --color-chart-net-income: #9ccfd8;
+  --color-chart-expense: #c4c1da;
+  --color-chart-surplus: #c4a7e7;
+}
+
+:root[data-theme="one-dark"], [data-theme-preview="one-dark"] {
+  color-scheme: dark;
+  --color-primary: #67b2f0;
+  --color-primary-deep: #7cbdf2;
+  --color-forest: #a0c8ed;
+  --color-on-primary: #21252b;
+  --color-band-from: #28333f;
+  --color-band-to: #32475a;
+  --color-on-band: #dbdce2;
+  --color-lime-hero: #98c379;
+  --color-lime-panel: #3a443f;
+  --color-lime-accent: #4a5949;
+  --color-lime-ribbon: #98c379;
+  --color-logo-lime: #98c379;
+  --color-canvas: #282c34;
+  --color-canvas-soft: #21252b;
+  --color-mint-50: #2d3845;
+  --color-mint-100: #314050;
+  --color-mint-200: #39536c;
+  --color-hairline: #383c43;
+  --color-hairline-strong: #494d55;
+  --color-ink: #d7dae0;
+  --color-body: #c3c7d1;
+  --color-muted: #9da5b4;
+  --color-faint: #6e7581;
+  --color-link: #56b6c2;
+  --color-info: #56b6c2;
+  --color-danger: #e1727b;
+  --color-scrim: #000000;
+  --color-tx-income: #67b2f0;
+  --color-tx-expense: #c3c7d1;
+  --color-tx-investment: #56b6c2;
+  --color-tx-debt-in: #98c379;
+  --color-tx-debt-out: #9da5b4;
+  --color-chart-income: #67b2f0;
+  --color-chart-net-income: #98c379;
+  --color-chart-expense: #c3c7d1;
+  --color-chart-surplus: #56b6c2;
 }

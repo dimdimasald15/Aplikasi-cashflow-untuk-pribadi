@@ -51,14 +51,14 @@ export function CashflowPivotTable({ pivot }: CashflowPivotTableProps) {
           <button
             type="button"
             onClick={() => setAllExpanded(true)}
-            className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Buka Semua
           </button>
           <button
             type="button"
             onClick={() => setAllExpanded(false)}
-            className="inline-flex min-h-11 items-center justify-center rounded-ctrl border border-hairline-strong bg-canvas px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-11 items-center justify-center rounded-card border px-4 py-2 text-sm font-bold btn-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Tutup Semua
           </button>

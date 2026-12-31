@@ -7,6 +7,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Profil yang bisa diubah pengguna (idempoten untuk tabel yang sudah ada)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT '';
+
 -- User-owned transaction categories (seeded defaults & custom)
 CREATE TABLE IF NOT EXISTS categories (
     id TEXT PRIMARY KEY,

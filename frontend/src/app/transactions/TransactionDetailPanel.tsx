@@ -149,7 +149,7 @@ export function TransactionDetailPanel({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 motion-reduce:transition-none ${active ? "pointer-events-auto opacity-100" : open ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 bg-scrim/30 transition-opacity duration-200 motion-reduce:transition-none ${active ? "pointer-events-auto opacity-100" : open ? "opacity-100" : "opacity-0"}`}
       />
       <section
         ref={panelRef}
@@ -168,7 +168,7 @@ export function TransactionDetailPanel({
               <h2 id="transaction-detail-title" className="mt-1 text-xl font-bold">Rincian transaksi</h2>
             </div>
             <button ref={focusClose} type="button" aria-label="Tutup detail" onClick={onClose}
-              className={`inline-flex size-11 shrink-0 items-center justify-center rounded-ctrl border border-hairline-strong hover:bg-canvas-soft ${focusRing}`}>
+              className={`inline-flex size-11 shrink-0 items-center justify-center rounded-ctrl border btn-outline ${focusRing}`}>
               <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="m6 6 12 12M18 6 6 18" />
               </svg>

@@ -203,7 +203,7 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.md}"
     hoverBackgroundColor: "{colors.primary-deep}"
     pressedBackgroundColor: "{colors.forest}"
@@ -212,24 +212,78 @@ components:
     backgroundColor: "{colors.canvas-soft}"
     textColor: "{colors.primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.md}"
 
   button-outline:
-    textColor: "{colors.primary}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.ui-label}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.hairline-strong}"
+    hoverBackgroundColor: "{colors.mint-100}"
+    hoverBorderColor: "{colors.primary}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.mint-200}"
+    pressedBorderColor: "{colors.primary}"
+    pressedTextColor: "{colors.forest}"
+
+  button-outline-accent:
+    backgroundColor: "{colors.lime-panel}"
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.primary}"
+    hoverBackgroundColor: "{colors.lime-hero}"
+    hoverBorderColor: "{colors.primary}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-accent}"
+    pressedBorderColor: "{colors.primary-deep}"
+    pressedTextColor: "{colors.forest}"
 
   button-danger:
-    description: "Hapus transaksi, kategori, anggaran, atau nota. Satu-satunya tombol berwarna error; selalu bentuk outline."
+    description: "Hapus transaksi, kategori, anggaran, atau nota. Outline merah di atas latar canvas; hover mengisi latar merah dengan teks putih."
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.error}"
     typography: "{typography.ui-label}"
     rounded: "{rounded.lg}"
     padding: "8px 16px"
     borderColor: "{colors.error}"
+    hoverBackgroundColor: "{colors.error}"
+    hoverTextColor: "{colors.on-primary}"
+    pressedBackgroundColor: "{colors.error}"
+    pressedTextColor: "{colors.on-primary}"
+
+  button-edit:
+    description: "Tombol ubah/edit. Outline primary di atas latar canvas; hover mengisi latar lime-accent, outline tetap primary."
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.primary}"
+    hoverBackgroundColor: "{colors.lime-accent}"
+    hoverBorderColor: "{colors.primary}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-hero}"
+    pressedBorderColor: "{colors.primary}"
+    pressedTextColor: "{colors.forest}"
+
+  button-outline-on-dark:
+    backgroundColor: "transparent"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.ui-label}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    borderColor: "{colors.on-primary}"
+    hoverBackgroundColor: "{colors.lime-hero}"
+    hoverBorderColor: "{colors.lime-hero}"
+    hoverTextColor: "{colors.forest}"
+    pressedBackgroundColor: "{colors.lime-accent}"
+    pressedBorderColor: "{colors.lime-accent}"
+    pressedTextColor: "{colors.forest}"
 
   field-container:
     description: "Pembungkus input form. Chrome (border, radius) ada di sini, bukan di input."
@@ -237,7 +291,7 @@ components:
     borderColor: "{colors.hairline-strong}"
     focusBorderColor: "{colors.primary}"
     errorBorderColor: "{colors.error}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     padding: "{spacing.sm} {spacing.md}"
 
   text-input:
@@ -309,7 +363,7 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.body}"
     typography: "{typography.ui-sm}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
     borderColor: "{colors.hairline-strong}"
     activeBackgroundColor: "{colors.primary}"
     activeTextColor: "{colors.on-primary}"
@@ -382,7 +436,7 @@ components:
     activeBackgroundColor: "{colors.primary}"
     activeTextColor: "{colors.on-primary}"
     typography: "{typography.ui-label}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.full}"
 
   pivot-header:
     backgroundColor: "{colors.canvas-soft}"
@@ -548,7 +602,7 @@ Nama dan nada produk menentukan sisanya. "Tenang" artinya angka dibaca tanpa ala
 - Hampir tanpa bayangan. Pemisahan lewat hairline dan wash mint.
 - Keluarga lime menjadi emphasis di tempat hijau tidak terbaca (di atas band hijau) dan untuk panel Smart Insights.
 - Seluruh angka Rupiah memakai angka tabular supaya kolom lurus.
-- Hanya tema terang di v1. Mode gelap belum dirancang.
+- Tema terang adalah bawaan; tersedia 10 tema gelap (lihat Tema).
 
 > Dokumen ini diadaptasi dari analisis bahasa desain NerdWallet sebagai referensi gaya. Arus Tenang tidak berafiliasi dengan NerdWallet dan tidak memakai logo atau namanya. Font frontend tidak diubah (lihat bagian Tipografi). Wordmark dan marka Arus Tenang harus orisinal.
 
@@ -638,6 +692,19 @@ Warna awal untuk kategori seed:
 | `info` di atas putih | 3,0 | Hanya untuk garis grafik dan ikon, bukan teks |
 | `logo-lime` di atas putih | 2,04 | Hanya sebagai isi (titik, irisan), selalu disertai label |
 | `faint` di atas putih | 2,1 | Hanya dekoratif atau disabled |
+
+## Tema
+
+Pilihan ada di **Pengaturan → Tampilan**: Terang (bawaan), Monokai, Night Owl, Everforest, Dracula, Nord, Tokyo Night, Gruvbox, Catppuccin Mocha, Rosé Pine, One Dark. Palet tema gelap terinspirasi dari tema editor bernama sama; beberapa nilai diterangkan agar kontras teks memadai.
+
+- Setiap tema menimpa token warna yang sama di `frontend/src/app/globals.css` lewat `data-theme` pada `<html>`. Komponen hanya memakai token, tidak pernah hex.
+- Band hijau memakai `band-from`, `band-to`, dan `on-band`; scrim dialog memakai `scrim`. Jangan memakai `ink` atau `forest` sebagai latar, karena di tema gelap keduanya terang.
+- Daftar tema ada di `frontend/src/lib/themes.ts`. Tema baru perlu entri di sana dan satu blok warna di `globals.css`.
+- Warna kategori milik pengguna (`color_code`) tidak diubah oleh tema.
+
+## Profil dan Pengaturan
+
+Satu halaman `/settings` dengan dua kartu: **Profil** (foto, nama tampilan, bio) dan **Tampilan** (tema). Tanpa foto, avatar menampilkan inisial. Tautan Pengaturan ada di bagian bawah sidebar dan di menu "•••" ponsel.
 
 ## Tipografi
 
@@ -749,14 +816,14 @@ Kedalaman utama datang dari blok warna: band hijau (satu-satunya bidang jenuh), 
 | Token | Nilai | Dipakai pada |
 |---|---|---|
 | `none` | 0 | `{text-input}`, tepi tabel |
-| `xs` | 2px | Tombol primer/sekunder, `{field-container}`, `{segmented-urgency}` |
+| `xs` | 2px | `{field-container}`, `{segmented-urgency}` |
 | `sm` | 4px | `{sidebar-row}`, blok kecil |
 | `lg` | 8px | `{card}`, `{button-outline}`, `{button-danger}`, `{insight-panel}`, `{stat-block-dark}`, `{stat-chip-light}`, `{verdict-beli}`, `{verdict-hold}`, `{modal-card}`, `{toast}`, `{dropzone}` |
 | `xl` | 10px | `{type-chip}`, `{ocr-chip}` |
 | `xxl` | 12px | `{category-card}`, `{budget-card}` |
 | `xxxl` | 16px | `{section-panel-mint}` |
 | `tooltip` | 20px | Popover bantuan ("?") saja |
-| `full` | 9999px | `{icon-circle-active}`, `{toggle-switch}`, `{progress-bar}`, avatar |
+| `full` | 9999px | Tombol primer/sekunder, `{icon-circle-active}`, `{toggle-switch}`, `{progress-bar}`, avatar |
 
 Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
@@ -764,11 +831,16 @@ Tombol terisi tidak dibulatkan; 2px adalah pilihan sengaja.
 
 ### Tombol
 
+**Aturan hover tombol outline:** saat hover, latar diisi dengan warna garis tepi tombol itu, dan warna teks serta ikon berpindah ke warna yang kontras dengan latar tersebut (>= 4,5:1). Teks tidak boleh tetap berwarna sama dengan latar hover. Transisi warna 150ms (tanpa transisi bila `prefers-reduced-motion`). Hover hanya berlaku di perangkat yang mendukung hover dan tidak berlaku pada tombol nonaktif. Ikon memakai `currentColor` agar ikut berganti warna.
+
 - **`{button-primary}`**: aksi utama ("Simpan transaksi", "Hitung", "Scan struk"). Hover `{colors.primary-deep}`, pressed `{colors.forest}`. Satu tombol primer per area.
-- **`{button-secondary}`**: pasangan tenang ("Batal", "Impor CSV").
-- **`{button-outline}`**: utilitas ringkas ("Ekspor CSV", filter, tombol periode).
-- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal.
-- Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan.
+- **`{button-secondary}`**: pasangan tenang ("Batal").
+- **`{button-outline}`** (netral): utilitas ringkas ("Ekspor CSV", "Impor CSV", filter, tombol periode). Diam: latar `{colors.canvas}`, garis `{colors.hairline-strong}`, teks `{colors.ink}`. Hover: latar `{colors.mint-100}`, garis `{colors.primary}`, teks `{colors.forest}`. Pressed: latar `{colors.mint-200}`, garis `{colors.primary}`, teks `{colors.forest}`. Warna muncul saat hover/pressed agar tombol tetap tenang saat diam, tetapi jelas merespons interaksi.
+- **`{button-outline-accent}`**: aksi sekunder yang ditonjolkan ("Scan struk (OCR)"). Diam: latar `{colors.lime-panel}`, garis dan teks `{colors.primary}`. Hover: latar `{colors.lime-hero}`, garis `{colors.primary}`, teks `{colors.forest}`. Pressed: latar `{colors.lime-accent}`, garis `{colors.primary-deep}`, teks `{colors.forest}`.
+- **`{button-danger}`**: hanya untuk "Hapus"; selalu didahului konfirmasi untuk hapus massal. Diam: latar `{colors.canvas}`, garis dan teks `{colors.error}`. Hover/pressed: latar `{colors.error}`, garis `{colors.error}`, teks `{colors.on-primary}` (4,73:1).
+- **`{button-outline-on-dark}`**: tombol outline di atas `{balance-band}` dan band Login/Landing. Diam: transparan, garis dan teks `{colors.on-primary}`. Hover: latar `{colors.lime-hero}`, garis `{colors.lime-hero}`, teks `{colors.forest}`. Pressed: latar `{colors.lime-accent}`, garis `{colors.lime-accent}`, teks `{colors.forest}`.
+- **`{button-edit}`**: aksi ubah/edit. Diam: latar `{colors.canvas}`, garis dan teks `{colors.primary}`. Hover: latar `{colors.lime-accent}`, garis tetap `{colors.primary}`, teks `{colors.forest}`. Pressed: latar `{colors.lime-hero}`, garis `{colors.primary}`, teks `{colors.forest}`. Dipakai berdampingan dengan tombol detail netral dan `{button-danger}` agar ketiga aksi baris mudah dibedakan.
+- Disabled: latar `{colors.hairline}`, teks `{colors.faint}`, tanpa bayangan, dan tanpa efek hover.
 
 ### Form
 
@@ -968,4 +1040,4 @@ Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwin
 | `expert-tip-panel` | Saran editor | `{insight-panel}` Smart Insights | Peran serupa: panel lime berisi ringkasan dan stat |
 | `award-ribbon`, `marquee-ribbon`, carousel produk | Dipakai | Tidak dipakai | Tidak ada padanan fungsi |
 | Warna tipe transaksi, seri grafik, palet kategori | Tidak ada | Baru, diturunkan dari palet yang ada | Dibutuhkan 5 tipe, 4 seri garis, dan donut |
-| Mode gelap | Tidak ada | Ditunda | Di luar cakupan v1 |
+| Mode gelap | Tidak ada | 10 tema gelap pilihan pengguna | Personalisasi |
