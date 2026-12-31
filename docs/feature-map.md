@@ -65,3 +65,8 @@ flowchart TD
 - **Firebase Authentication** (Integrasi Eksternal — verifikasi ID Token pengguna)
 - **PostgreSQL (Neon / `pgxpool`)** (Basis Data Utama — `DATABASE_URL` + auto-migration `backend/internal/database/schema.sql`)
 - **Deployment & Operasional** (Infrastruktur — Vercel untuk `frontend/`, Render dengan container `backend/Dockerfile` untuk backend (Cloud Run/Railway sebagai alternatif Docker), multi-origin CORS, & `GET /health`)
+
+## Pengaturan (`/settings`)
+
+- UI: `frontend/src/app/settings/`, `components/Avatar.tsx`, `lib/theme.ts`, `lib/themes.ts`, `lib/profile.ts`.
+- API: `backend/internal/user/handler.go` (`UpdateProfile`); data: `users.display_name`, `users.bio`, `users.avatar`.

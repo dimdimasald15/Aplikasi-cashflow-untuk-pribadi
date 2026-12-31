@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { profileView } from "@/lib/profile";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CsvImportExportBar } from "@/components/CsvImportExportBar";
@@ -57,9 +58,9 @@ function BalanceBand({
   return (
     <section
       aria-label="Ringkasan saldo"
-      className="-mx-3 -mt-6 bg-linear-to-r from-forest to-primary px-3 py-8 text-on-primary sm:-mx-6 sm:-mt-8 sm:px-6 lg:-mx-8 lg:px-8"
+      className="-mx-3 -mt-6 bg-linear-to-r from-band-from to-band-to px-3 py-8 text-on-band sm:-mx-6 sm:-mt-8 sm:px-6 lg:-mx-8 lg:px-8"
     >
-      <p className="text-xs font-bold tracking-wider text-on-primary uppercase">
+      <p className="text-xs font-bold tracking-wider text-on-band uppercase">
         Saldo Kas
       </p>
       <p className="mt-2 text-[40px] leading-[1.15] font-bold wrap-anywhere tabular-nums">
@@ -93,6 +94,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [analyticsAttempt, setAnalyticsAttempt] = useState(0);
 
+  const greetingName = profileView(user, syncedProfile).name;
   const effectiveYear = selectedYear ?? analytics?.year;
   const effectiveMonthNum =
     selectedMonthNum ??
@@ -200,7 +202,7 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <h1 className="text-[28px] leading-[1.25] font-bold wrap-anywhere text-ink">
-                Halo{user?.displayName?.trim() ? `, ${user.displayName.trim()}` : ""}
+                Halo{greetingName ? `, ${greetingName}` : ""}
               </h1>
               <p className="mt-1 text-base text-body">
                 Pantau tren cashflow tahunan, rincian pivot 5 klasifikasi,
@@ -317,12 +319,9 @@ export default function DashboardPage() {
               </h2>
               {syncedProfile ? (
                 <dl className="mt-3 space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">UID</dt>
-                    <dd className="truncate font-mono text-ink">
-                      {syncedProfile.uid}
-                    </dd>
-                  </div>
+                  {syncedProfile.bio && (
+                    <p className="pb-1 text-sm wrap-anywhere text-body">{syncedProfile.bio}</p>
+                  )}
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted">Email</dt>
                     <dd className="min-w-0 text-right wrap-anywhere text-ink">{syncedProfile.email}</dd>
@@ -335,6 +334,9 @@ export default function DashboardPage() {
                       )}
                     </dd>
                   </div>
+                  <Link href="/settings" className="inline-flex min-h-11 items-center font-bold text-link hover:underline">
+                    Ubah profil
+                  </Link>
                 </dl>
               ) : syncError ? (
                 <div className="mt-3 space-y-2">

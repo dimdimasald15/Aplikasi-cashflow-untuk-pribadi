@@ -602,7 +602,7 @@ Nama dan nada produk menentukan sisanya. "Tenang" artinya angka dibaca tanpa ala
 - Hampir tanpa bayangan. Pemisahan lewat hairline dan wash mint.
 - Keluarga lime menjadi emphasis di tempat hijau tidak terbaca (di atas band hijau) dan untuk panel Smart Insights.
 - Seluruh angka Rupiah memakai angka tabular supaya kolom lurus.
-- Hanya tema terang di v1. Mode gelap belum dirancang.
+- Tema terang adalah bawaan; tersedia 10 tema gelap (lihat Tema).
 
 > Dokumen ini diadaptasi dari analisis bahasa desain NerdWallet sebagai referensi gaya. Arus Tenang tidak berafiliasi dengan NerdWallet dan tidak memakai logo atau namanya. Font frontend tidak diubah (lihat bagian Tipografi). Wordmark dan marka Arus Tenang harus orisinal.
 
@@ -692,6 +692,19 @@ Warna awal untuk kategori seed:
 | `info` di atas putih | 3,0 | Hanya untuk garis grafik dan ikon, bukan teks |
 | `logo-lime` di atas putih | 2,04 | Hanya sebagai isi (titik, irisan), selalu disertai label |
 | `faint` di atas putih | 2,1 | Hanya dekoratif atau disabled |
+
+## Tema
+
+Pilihan ada di **Pengaturan → Tampilan**: Terang (bawaan), Monokai, Night Owl, Everforest, Dracula, Nord, Tokyo Night, Gruvbox, Catppuccin Mocha, Rosé Pine, One Dark. Palet tema gelap terinspirasi dari tema editor bernama sama; beberapa nilai diterangkan agar kontras teks memadai.
+
+- Setiap tema menimpa token warna yang sama di `frontend/src/app/globals.css` lewat `data-theme` pada `<html>`. Komponen hanya memakai token, tidak pernah hex.
+- Band hijau memakai `band-from`, `band-to`, dan `on-band`; scrim dialog memakai `scrim`. Jangan memakai `ink` atau `forest` sebagai latar, karena di tema gelap keduanya terang.
+- Daftar tema ada di `frontend/src/lib/themes.ts`. Tema baru perlu entri di sana dan satu blok warna di `globals.css`.
+- Warna kategori milik pengguna (`color_code`) tidak diubah oleh tema.
+
+## Profil dan Pengaturan
+
+Satu halaman `/settings` dengan dua kartu: **Profil** (foto, nama tampilan, bio) dan **Tampilan** (tema). Tanpa foto, avatar menampilkan inisial. Tautan Pengaturan ada di bagian bawah sidebar dan di menu "•••" ponsel.
 
 ## Tipografi
 
@@ -1027,4 +1040,4 @@ Aturan kode: jangan menulis hex langsung di komponen; selalu lewat token Tailwin
 | `expert-tip-panel` | Saran editor | `{insight-panel}` Smart Insights | Peran serupa: panel lime berisi ringkasan dan stat |
 | `award-ribbon`, `marquee-ribbon`, carousel produk | Dipakai | Tidak dipakai | Tidak ada padanan fungsi |
 | Warna tipe transaksi, seri grafik, palet kategori | Tidak ada | Baru, diturunkan dari palet yang ada | Dibutuhkan 5 tipe, 4 seri garis, dan donut |
-| Mode gelap | Tidak ada | Ditunda | Di luar cakupan v1 |
+| Mode gelap | Tidak ada | 10 tema gelap pilihan pengguna | Personalisasi |

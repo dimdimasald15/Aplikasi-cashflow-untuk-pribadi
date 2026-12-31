@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { Avatar } from "@/components/Avatar";
+import { profileView } from "@/lib/profile";
 import { BrandMark } from "@/components/BrandMark";
 import { ToastProvider } from "@/components/Toast";
 
@@ -67,6 +69,18 @@ function ExpandDesktopIcon() {
     </svg>
   );
 }
+
+const SETTINGS_LINK: NavItem = {
+  href: "/settings",
+  label: "Pengaturan",
+  icon: (
+    <svg {...ICON_PROPS}>
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="2.5" />
+      <circle cx="8" cy="17" r="2.5" />
+    </svg>
+  ),
+};
 
 const NAV_LINKS: NavItem[] = [
   {
@@ -205,7 +219,7 @@ function SidebarRow({
   );
 }
 
-function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void }) {
+function MobileMenu({ name, photo, email, onLogout }: { name: string; photo: string | null; email?: string; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -246,9 +260,20 @@ function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void 
       </button>
       {open && (
         <div id={menuId} className="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1.5rem)] rounded-card border border-hairline-strong bg-canvas p-2 shadow-overlay">
-          {email && (
-            <p className="px-3 py-2 text-xs wrap-anywhere text-muted">{email}</p>
-          )}
+          <div className="flex items-center gap-2 px-3 py-2">
+            <Avatar src={photo} name={name} />
+            <div className="min-w-0 text-xs wrap-anywhere">
+              <p className="font-bold text-ink">{name}</p>
+              {email && email !== name && <p className="text-muted">{email}</p>}
+            </div>
+          </div>
+          <Link
+            href="/settings"
+            onClick={() => setOpen(false)}
+            className="block min-h-11 rounded-sm px-3 py-2.5 text-sm font-medium text-body transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Pengaturan
+          </Link>
           <Link
             href="/categories"
             onClick={() => setOpen(false)}
@@ -273,7 +298,8 @@ function MobileMenu({ email, onLogout }: { email?: string; onLogout: () => void 
 }
 
 export function AppShell({ children }: { children?: ReactNode; wide?: boolean }) {
-  const { user, logout } = useAuth();
+  const { user, logout, syncedProfile } = useAuth();
+  const profile = profileView(user, syncedProfile);
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -327,7 +353,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
               setDrawerOpen(false);
               drawerToggleRef.current?.focus();
             }}
-            className="fixed inset-0 z-40 hidden bg-ink/30 md:block lg:hidden"
+            className="fixed inset-0 z-40 hidden bg-scrim/30 md:block lg:hidden"
           />
         )}
         {/* Sidebar: overlay penuh saat drawer terbuka di 768-1023px, rel ikon
@@ -422,15 +448,21 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
             ))}
           </nav>
           <div className="border-t border-hairline px-2 py-3">
-            {user?.email && (
-              <p
-                className={`${drawerOpen ? "" : "hidden"} truncate px-3 pb-2 text-xs text-muted ${
-                  desktopCollapsed ? "lg:hidden" : "lg:block"
-                }`}
-              >
-                {user.email}
-              </p>
-            )}
+            <div
+              className={`${drawerOpen ? "flex" : "hidden"} items-center gap-2 px-3 pb-2 ${
+                desktopCollapsed ? "lg:hidden" : "lg:flex"
+              }`}
+            >
+              <Avatar src={profile.photo} name={profile.label} />
+              <p className="min-w-0 truncate text-xs font-bold text-ink">{profile.label}</p>
+            </div>
+            <SidebarRow
+              item={SETTINGS_LINK}
+              active={isActive(pathname, SETTINGS_LINK.href)}
+              drawerOpen={drawerOpen}
+              desktopCollapsed={desktopCollapsed}
+              onNavigate={() => setDrawerOpen(false)}
+            />
             <button
               type="button"
               onClick={handleLogout}
@@ -464,7 +496,7 @@ export function AppShell({ children }: { children?: ReactNode; wide?: boolean })
           {/* Nav-bar ponsel: wordmark + menu "..." (Kategori, email, Keluar) */}
           <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-hairline bg-canvas px-3 md:hidden">
             <Wordmark />
-            <MobileMenu email={user?.email ?? undefined} onLogout={handleLogout} />
+            <MobileMenu name={profile.label} photo={profile.photo} email={user?.email ?? undefined} onLogout={handleLogout} />
           </header>
 
           <main id="app-main" tabIndex={-1} className="mx-auto w-full max-w-[1200px] flex-1 scroll-mt-16 px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:scroll-mt-0 md:pb-8 lg:px-8">

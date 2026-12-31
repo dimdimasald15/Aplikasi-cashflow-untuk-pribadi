@@ -30,7 +30,12 @@ export interface SyncedUser {
   email: string;
   initial_balance: number;
   created_at: string;
+  display_name: string;
+  bio: string;
+  avatar: string;
 }
+
+export type ProfileInput = Pick<SyncedUser, "display_name" | "bio" | "avatar">;
 
 export type GoogleSignInOutcome = "popup" | "redirect";
 
@@ -55,6 +60,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshSync: () => Promise<void>;
   updateInitialBalance: (initialBalance: number) => Promise<SyncedUser>;
+  updateProfile: (input: ProfileInput) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -212,6 +218,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return updated;
   }, []);
 
+  const updateProfile = useCallback(async (input: ProfileInput) => {
+    const updated = await apiFetch<SyncedUser>("/api/v1/users/profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    setSyncedProfile(updated);
+  }, []);
+
   const loading = authStateLoading || redirectLoading;
 
   return (
@@ -231,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         refreshSync: () => syncUserWithBackend(true),
         updateInitialBalance,
+        updateProfile,
       }}
     >
       {children}

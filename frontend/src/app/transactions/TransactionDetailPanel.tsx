@@ -149,7 +149,7 @@ export function TransactionDetailPanel({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 motion-reduce:transition-none ${active ? "pointer-events-auto opacity-100" : open ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 bg-scrim/30 transition-opacity duration-200 motion-reduce:transition-none ${active ? "pointer-events-auto opacity-100" : open ? "opacity-100" : "opacity-0"}`}
       />
       <section
         ref={panelRef}

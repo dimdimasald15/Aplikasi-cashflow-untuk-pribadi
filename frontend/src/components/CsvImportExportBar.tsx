@@ -169,7 +169,7 @@ export function CsvImportExportBar({
                 <code>Rp. 25.000,-</code>, <code>IDR 1,500,000.50</code>).
                 Kategori baru otomatis dibuat sebagai <strong>EXPENSE</strong>{" "}
                 dengan{" "}
-                <code className="rounded bg-white px-1 py-0.5 font-semibold">
+                <code className="rounded bg-canvas px-1 py-0.5 font-semibold">
                   is_default: true
                 </code>
                 .

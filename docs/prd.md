@@ -103,3 +103,9 @@ Receipt Split —memvalidasi total & menyimpan atomik→ banyak `transactions` E
 8.  Persiapan Deployment & Produksi (`FIREBASE_CREDENTIALS_JSON`, multi-origin CORS, `/health`, `backend/Dockerfile`, `docs/deployment.md`).
 9.  Migrasi Database Utama dari Cloud Firestore ke PostgreSQL (Neon) dengan `pgx/v5/pgxpool`, skema relasional (`users`, `categories`, `transactions`, `budgets`, `receipts`), query analitik SQL teroptimasi, auto-fill item OCR ke kolom Catatan, serta toolbar Zoom/Rotate/Open pada Preview Nota.
 10. Pisah struk OCR per item dengan kategori per item dan penyimpanan atomik, pengelompokan transaksi per nota di daftar, preview nota berisi merchant/timestamp/seluruh item, serta dedupe unduhan per nota berbeda.
+
+## Profil pengguna dan tema
+
+- Di `/settings`, pengguna mengubah nama tampilan (maks. 50 karakter), bio atau target keuangan (maks. 160), dan foto profil (JPG/PNG/WebP, sumber maks. 5 MB, dipotong persegi 256px).
+- Nama dan foto yang diisi pengguna didahulukan atas data akun Google.
+- Tema tampilan dipilih per perangkat dan tidak disinkronkan ke akun.

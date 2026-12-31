@@ -133,3 +133,7 @@ Setelah mendapatkan URL final Vercel, lakukan dua pembaruan berikut agar autenti
 - [ ] **Kategori massal & terkunci**: uji tambah massal, hapus terpilih, toggle `is_default`, dan tombol Ubah/Hapus nonaktif pada kategori terkunci.
 - [ ] **Anggaran terlampaui**: buat anggaran kecil lalu pastikan bar dan teks “Melebihi batas …” tampil.
 - [ ] **Register & logout**: buat akun email baru, masuk dengan Google, buka halaman terproteksi saat belum login, lalu logout dan pastikan diarahkan kembali ke login.
+
+## Rilis profil pengguna
+
+Deploy backend (Render) lebih dulu, lalu frontend (Vercel). Migrasi kolom berjalan otomatis; tidak ada env baru. Setelah deploy: simpan profil, muat ulang, dan pastikan tema bertahan.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,10 @@ func (s stubStore) UpdateInitialBalance(_ context.Context, uid, email string, in
 	}
 	u.InitialBalance = initialBalance
 	return u, nil
+}
+
+func (s stubStore) UpdateProfile(_ context.Context, uid, email string, p Profile) (User, error) {
+	return User{UID: uid, Email: email, Profile: p}, s.err
 }
 
 func TestHandlerSync(t *testing.T) {
@@ -184,4 +189,30 @@ func TestHandlerUpdateInitialBalance(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestHandlerUpdateProfile(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       int
+	}{
+		{"valid", `{"display_name":" Dimas ","bio":"","avatar":"data:image/png;base64,aGk="}`, http.StatusOK},
+		{"missing field", `{"display_name":"Dimas"}`, http.StatusBadRequest},
+		{"name too long", `{"display_name":"` + strings.Repeat("a", 51) + `","bio":"","avatar":""}`, http.StatusBadRequest},
+		{"remote avatar", `{"display_name":"","bio":"","avatar":"https://example.com/a.png"}`, http.StatusBadRequest},
+		{"svg avatar", `{"display_name":"","bio":"","avatar":"data:image/svg+xml;base64,aGk="}`, http.StatusBadRequest},
+		{"broken base64", `{"display_name":"","bio":"","avatar":"data:image/png;base64,@@"}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPatch, "/api/v1/users/profile", bytes.NewBufferString(tc.body))
+			req = req.WithContext(middleware.ContextWithUser(req.Context(), middleware.AuthUser{UID: "u-1", Email: "a@b.com"}))
+			rec := httptest.NewRecorder()
+
+			NewHandler(stubStore{}).UpdateProfile(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("got %d, want %d (%s)", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
 }

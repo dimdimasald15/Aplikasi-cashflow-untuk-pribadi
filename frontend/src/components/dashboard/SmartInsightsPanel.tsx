@@ -113,7 +113,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
         </div>
 
         <div className="min-w-0 rounded-card bg-primary-deep px-4 py-3 text-on-primary">
-          <p className="text-xs font-medium text-mint-100">
+          <p className="text-xs font-medium text-on-primary">
             Rasio Tabungan &amp; Surplus/Defisit
           </p>
           <p className="mt-1.5 text-2xl leading-tight font-bold tabular-nums text-on-primary">
@@ -121,7 +121,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
               ? persen(insights.savings_investment_ratio / 100)
               : "N/A"}
           </p>
-          <p className="mt-1 text-[11px] text-mint-100">
+          <p className="mt-1 text-[11px] text-on-primary">
             Rumus: (Net Income − Total Expenses) / Net Income
           </p>
           <p className="mt-2 text-xs font-medium text-on-primary">
@@ -130,7 +130,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
               {rupiah(insights.current_month_surplus_deficit)}
             </span>
           </p>
-          <p className="mt-0.5 text-[11px] text-mint-100">
+          <p className="mt-0.5 text-[11px] text-on-primary">
             Net Income: {rupiah(insights.current_month_income)} • Total
             Income: {rupiah(insights.current_month_total_income)}
           </p>
@@ -145,7 +145,7 @@ export function SmartInsightsPanel({ insights }: SmartInsightsPanelProps) {
                 : "Belum ada pemasukan"}
             </span>
           </p>
-          <p className="mt-1 text-xs text-mint-100">{ratioNote}</p>
+          <p className="mt-1 text-xs text-on-primary">{ratioNote}</p>
         </div>
       </div>
     </section>

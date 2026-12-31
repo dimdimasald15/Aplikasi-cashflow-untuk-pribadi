@@ -68,3 +68,9 @@
 2. **Keamanan Boundary**: Validasi semua input pengguna (termasuk tipe transaksi, kepemilikan & status `is_default` kategori, CSV schema, anggaran, dan parameter SPK) di API boundary (server-side) serta gunakan parameterized query `$1, $2, ...` pada seluruh SQL PostgreSQL.
 3. **Konsistensi Gaya**: Ikuti pola penamaan file dan struktur folder yang sudah ada di codebase (`frontend/` dan `backend/`), serta patuhi standar Go stdlib di `.agents/skills/backend-go/SKILL.md`.
 4. **Sinkronisasi Dokumen**: Perubahan tampilan dicatat di `DESIGN.md`; perubahan perilaku fitur di `docs/prd.md`; perubahan endpoint, data, dan pola implementasi di dokumen ini dan `docs/feature-map.md`; perubahan env/deploy/checklist di `docs/deployment.md`.
+
+## Profil dan tema
+
+- `PATCH /api/v1/users/profile` (auth) menerima `display_name`, `bio`, `avatar` (ketiganya wajib; string kosong menghapus). `avatar` berupa data URL JPEG/PNG/WebP, maks. 200.000 karakter, disimpan di `users.avatar`.
+- Kolom profil ditambahkan lewat `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` saat startup.
+- Tema disimpan di `localStorage` (`arus-tenang:theme`) dan diterapkan oleh skrip inline di `<head>` sebelum paint pertama.
