@@ -592,8 +592,8 @@ func ComputeAnalyticsWithBalance(
 				grpTotal += netIncomeMonthly[m]
 			}
 		}
-		if grp.Type == category.TypeDebtIn || grp.Type == category.TypeDebtOut {
-			// Subtotal hutang/piutang = posisi kumulatif sejak transaksi pertama
+		if grp.Type == category.TypeDebtIn || grp.Type == category.TypeDebtOut || grp.Type == category.TypeInvestment {
+			// Subtotal hutang/piutang/investment = posisi kumulatif sejak transaksi pertama
 			// (termasuk tahun sebelumnya), bukan hanya transaksi tahun terpilih.
 			var prior float64
 			for ymKey, t := range allMonths {
@@ -602,10 +602,13 @@ func ComputeAnalyticsWithBalance(
 					continue
 				}
 				if ymYear < year {
-					if grp.Type == category.TypeDebtIn {
+					switch grp.Type {
+					case category.TypeDebtIn:
 						prior += t.debtIn
-					} else {
+					case category.TypeDebtOut:
 						prior += t.debtOut
+					case category.TypeInvestment:
+						prior += t.investment
 					}
 				}
 			}

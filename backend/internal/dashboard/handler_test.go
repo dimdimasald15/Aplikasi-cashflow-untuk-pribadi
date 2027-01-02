@@ -185,14 +185,16 @@ func TestAnalyticsHandlerWithInitialBalanceAndCarryOver(t *testing.T) {
 
 // TestAnalyticsCrossYearCarryOver covers the year-rollover report: viewing a
 // year with no transactions of a type must show pure selected-year Net Income
-// (not carried-over balance) and cumulative debt positions from prior years.
+// (not carried-over balance) and cumulative debt/investment positions from prior years.
 func TestAnalyticsCrossYearCarryOver(t *testing.T) {
 	txs := []transaction.Transaction{
 		// 2026 activity only; 2027 has just one expense.
+		// Saldo akhir 2026 = 10M - 4M + 3M - 1M - 2M = 6M.
 		{ID: "a", UserID: "u1", Type: category.TypeIncome, Amount: 10000000, Category: "Salary", Date: "2026-06-01"},
 		{ID: "b", UserID: "u1", Type: category.TypeExpense, Amount: 4000000, Category: "Jatah Ortu", Date: "2026-06-05"},
 		{ID: "c", UserID: "u1", Type: category.TypeDebtIn, Amount: 3000000, Category: "Hutang", Date: "2026-07-01"},
 		{ID: "d", UserID: "u1", Type: category.TypeDebtOut, Amount: 1000000, Category: "Piutang", Date: "2026-08-01"},
+		{ID: "f", UserID: "u1", Type: category.TypeInvestment, Amount: 2000000, Category: "Cicil Emas", Date: "2026-09-01"},
 		{ID: "e", UserID: "u1", Type: category.TypeExpense, Amount: 594302, Category: "Jatah Ortu", Date: "2027-01-03"},
 	}
 
@@ -215,20 +217,25 @@ func TestAnalyticsCrossYearCarryOver(t *testing.T) {
 	}
 
 	pt := got.PivotTable
-	// Saldo akhir 2026 = 10M - 4M + 3M - 1M = 8M terbawa sebagai Saldo Last Month Jan 2027.
-	if pt.SaldoLastMonthMonthly[0] != 8000000 {
-		t.Fatalf("expected Jan 2027 opening saldo 8000000, got %.0f", pt.SaldoLastMonthMonthly[0])
+	// Saldo akhir 2026 = 6M terbawa sebagai Saldo Last Month Jan 2027.
+	if pt.SaldoLastMonthMonthly[0] != 6000000 {
+		t.Fatalf("expected Jan 2027 opening saldo 6000000, got %.0f", pt.SaldoLastMonthMonthly[0])
 	}
-	if pt.SaldoMonthly[0] != 7405698 {
-		t.Fatalf("expected Jan 2027 saldo 7405698, got %.0f", pt.SaldoMonthly[0])
+	if pt.SaldoMonthly[0] != 5405698 {
+		t.Fatalf("expected Jan 2027 saldo 5405698, got %.0f", pt.SaldoMonthly[0])
 	}
 	// Net Income 2027 murni: nol di semua bulan (tidak ada income 2027).
 	if pt.NetIncomeYear != 0 {
 		t.Fatalf("expected NetIncomeYear 0 for 2027, got %.0f", pt.NetIncomeYear)
 	}
-	// TotalIncomeYear adalah definisi akuntansi lama (Net + opening) untuk grafik/insights.
-	if pt.TotalIncomeYear != 8000000 {
-		t.Fatalf("expected TotalIncomeYear 8000000, got %.0f", pt.TotalIncomeYear)
+	// TotalIncomeYear adalah definisi akuntansi (Net + opening) untuk grafik/insights.
+	if pt.TotalIncomeYear != 6000000 {
+		t.Fatalf("expected TotalIncomeYear 6000000, got %.0f", pt.TotalIncomeYear)
+	}
+	// Grafik tren Januari 2027: expense 594.302 tercatat (donut yang sama),
+	// Net Income 0, Surplus/Defisit -594.302, Total Income = opening 6M.
+	if got.LineSeries[0].TotalExpenses != 594302 || got.LineSeries[0].NetIncome != 0 || got.LineSeries[0].CashSurplusDeficit != -594302 || got.LineSeries[0].TotalIncome != 6000000 {
+		t.Fatalf("unexpected Jan 2027 line point: %+v", got.LineSeries[0])
 	}
 
 	groups := map[category.TransactionType]PivotTypeGroup{}
@@ -246,8 +253,15 @@ func TestAnalyticsCrossYearCarryOver(t *testing.T) {
 	if g := groups[category.TypeDebtOut]; g.YearTotal != 1000000 || g.MonthlyTotals[0] != 1000000 || g.MonthlyTotals[11] != 1000000 {
 		t.Fatalf("expected cumulative DEBT_OUT 1000000, got year=%.0f jan=%.0f dec=%.0f", g.YearTotal, g.MonthlyTotals[0], g.MonthlyTotals[11])
 	}
-	// Baris kategori tetap transaksi tahun terpilih (2027 kosong untuk debt).
+	// Investment ikut kumulatif seperti debt: posisi akhir 2026 terbawa ke 2027.
+	if g := groups[category.TypeInvestment]; g.YearTotal != 2000000 || g.MonthlyTotals[0] != 2000000 || g.MonthlyTotals[11] != 2000000 {
+		t.Fatalf("expected cumulative INVESTMENT 2000000, got year=%.0f jan=%.0f dec=%.0f", g.YearTotal, g.MonthlyTotals[0], g.MonthlyTotals[11])
+	}
+	// Baris kategori tetap transaksi tahun terpilih (2027 kosong untuk debt/investment).
 	if g := groups[category.TypeDebtIn]; len(g.Categories) != 1 || g.Categories[0].YearTotal != 0 {
 		t.Fatalf("expected DEBT_IN category row zero in 2027, got %+v", g.Categories)
+	}
+	if g := groups[category.TypeInvestment]; len(g.Categories) != 1 || g.Categories[0].YearTotal != 0 {
+		t.Fatalf("expected INVESTMENT category row zero in 2027, got %+v", g.Categories)
 	}
 }
