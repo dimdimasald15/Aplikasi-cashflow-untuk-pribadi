@@ -457,8 +457,38 @@ func (s *PostgresAnalyticsStore) ComputeForUser(
 		})
 
 		if grp.Type == category.TypeIncome {
-			grpMonthly = totalIncomeMonthly
-			grpTotal = totalIncomeYear
+			// Baris Income utama = Net Income murni tahun terpilih; carry-over
+			// saldo tampil terpisah lewat baris Saldo Last Month (Total Income
+			// tetap tersedia sebagai subtotal dan metrik grafik tren).
+			grpTotal = 0
+			for m := 0; m < 12; m++ {
+				grpMonthly[m] = netIncomeMonthly[m]
+				grpTotal += netIncomeMonthly[m]
+			}
+		}
+		if grp.Type == category.TypeDebtIn || grp.Type == category.TypeDebtOut {
+			// Subtotal hutang/piutang = posisi kumulatif sejak transaksi pertama
+			// (termasuk tahun sebelumnya), bukan hanya transaksi tahun terpilih.
+			var prior float64
+			for ymKey, t := range allMonths {
+				ymYear, _, ok := parseYearMonth(ymKey)
+				if !ok {
+					continue
+				}
+				if ymYear < year {
+					if grp.Type == category.TypeDebtIn {
+						prior += t.debtIn
+					} else {
+						prior += t.debtOut
+					}
+				}
+			}
+			running := prior
+			for m := 0; m < 12; m++ {
+				running += grpMonthly[m]
+				grpMonthly[m] = running
+			}
+			grpTotal = running
 		}
 
 		pivotGroups = append(pivotGroups, PivotTypeGroup{

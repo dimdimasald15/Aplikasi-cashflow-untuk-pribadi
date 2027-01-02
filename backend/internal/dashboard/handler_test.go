@@ -182,3 +182,72 @@ func TestAnalyticsHandlerWithInitialBalanceAndCarryOver(t *testing.T) {
 		t.Fatalf("got savings ratio %.2f, want 70", got.Insights.SavingsInvestmentRatio)
 	}
 }
+
+// TestAnalyticsCrossYearCarryOver covers the year-rollover report: viewing a
+// year with no transactions of a type must show pure selected-year Net Income
+// (not carried-over balance) and cumulative debt positions from prior years.
+func TestAnalyticsCrossYearCarryOver(t *testing.T) {
+	txs := []transaction.Transaction{
+		// 2026 activity only; 2027 has just one expense.
+		{ID: "a", UserID: "u1", Type: category.TypeIncome, Amount: 10000000, Category: "Salary", Date: "2026-06-01"},
+		{ID: "b", UserID: "u1", Type: category.TypeExpense, Amount: 4000000, Category: "Jatah Ortu", Date: "2026-06-05"},
+		{ID: "c", UserID: "u1", Type: category.TypeDebtIn, Amount: 3000000, Category: "Hutang", Date: "2026-07-01"},
+		{ID: "d", UserID: "u1", Type: category.TypeDebtOut, Amount: 1000000, Category: "Piutang", Date: "2026-08-01"},
+		{ID: "e", UserID: "u1", Type: category.TypeExpense, Amount: 594302, Category: "Jatah Ortu", Date: "2027-01-03"},
+	}
+
+	uStore := stubUserStore{u: user.User{UID: "u1", Email: "u1@example.com", InitialBalance: 0}}
+	h := NewHandler(stubTxStore{items: txs}, stubCatStore{items: category.DefaultCategories}, uStore)
+	h.now = func() time.Time { return time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC) }
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/analytics?year=2027&month=2026-12", nil)
+	req = req.WithContext(middleware.ContextWithUser(req.Context(), middleware.AuthUser{UID: "u1", Email: "u1@example.com"}))
+	rec := httptest.NewRecorder()
+
+	h.Analytics(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+
+	var got AnalyticsResponse
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode failed: %v", err)
+	}
+
+	pt := got.PivotTable
+	// Saldo akhir 2026 = 10M - 4M + 3M - 1M = 8M terbawa sebagai Saldo Last Month Jan 2027.
+	if pt.SaldoLastMonthMonthly[0] != 8000000 {
+		t.Fatalf("expected Jan 2027 opening saldo 8000000, got %.0f", pt.SaldoLastMonthMonthly[0])
+	}
+	if pt.SaldoMonthly[0] != 7405698 {
+		t.Fatalf("expected Jan 2027 saldo 7405698, got %.0f", pt.SaldoMonthly[0])
+	}
+	// Net Income 2027 murni: nol di semua bulan (tidak ada income 2027).
+	if pt.NetIncomeYear != 0 {
+		t.Fatalf("expected NetIncomeYear 0 for 2027, got %.0f", pt.NetIncomeYear)
+	}
+	// TotalIncomeYear adalah definisi akuntansi lama (Net + opening) untuk grafik/insights.
+	if pt.TotalIncomeYear != 8000000 {
+		t.Fatalf("expected TotalIncomeYear 8000000, got %.0f", pt.TotalIncomeYear)
+	}
+
+	groups := map[category.TransactionType]PivotTypeGroup{}
+	for _, g := range pt.Groups {
+		groups[g.Type] = g
+	}
+	// Baris Income utama tidak lagi menampilkan carry-over sebagai income bulanan.
+	if g := groups[category.TypeIncome]; g.YearTotal != 0 || g.MonthlyTotals[0] != 0 {
+		t.Fatalf("expected INCOME group zero for 2027, got year=%.0f jan=%.0f", g.YearTotal, g.MonthlyTotals[0])
+	}
+	// Subtotal Debt In/Out kumulatif: posisi akhir 2026 terbawa ke semua bulan 2027.
+	if g := groups[category.TypeDebtIn]; g.YearTotal != 3000000 || g.MonthlyTotals[0] != 3000000 || g.MonthlyTotals[11] != 3000000 {
+		t.Fatalf("expected cumulative DEBT_IN 3000000, got year=%.0f jan=%.0f dec=%.0f", g.YearTotal, g.MonthlyTotals[0], g.MonthlyTotals[11])
+	}
+	if g := groups[category.TypeDebtOut]; g.YearTotal != 1000000 || g.MonthlyTotals[0] != 1000000 || g.MonthlyTotals[11] != 1000000 {
+		t.Fatalf("expected cumulative DEBT_OUT 1000000, got year=%.0f jan=%.0f dec=%.0f", g.YearTotal, g.MonthlyTotals[0], g.MonthlyTotals[11])
+	}
+	// Baris kategori tetap transaksi tahun terpilih (2027 kosong untuk debt).
+	if g := groups[category.TypeDebtIn]; len(g.Categories) != 1 || g.Categories[0].YearTotal != 0 {
+		t.Fatalf("expected DEBT_IN category row zero in 2027, got %+v", g.Categories)
+	}
+}
